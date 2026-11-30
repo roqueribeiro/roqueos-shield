@@ -266,6 +266,7 @@ The AI and scope fields can also be set in the screen (`app_settings` table). **
 | `LLM_API_KEY` | empty | Key for the local backend. Set by the environment, it also locks `LLM_API_BASE` |
 | `ALLOW_CLOUD_FALLBACK` | `false` | With a local primary model (`LLM_API_BASE` set) that fails, the triage fails instead of sending findings to `LLM_FALLBACK_MODEL` in the cloud. `true` allows that crossing, always with a warning in the log. Cloud to cloud fallback is not affected |
 | `LLM_INVESTIGATION_MODEL` | empty | Model of the agent loop; empty uses `LLM_MODEL` |
+| `AI_TRIAGE_CONCURRENCY` | `0` | Triage batches sent to the model at the same time (0 to 16). `0` is automatic: 1 for a local endpoint (`LLM_API_BASE`, `ollama/`, `lm_studio/`), 4 for a cloud provider. A local gateway with several slots sets its own number |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | empty | Provider keys |
 | `LLM_LOCAL_BASE_URL`, `LLM_LOCAL_MODEL` | `http://ollama:11434/v1`, `ollama/qwen2.5:32b-instruct-q4_K_M` | Legacy aliases, not read by the gateway |
 | `PHOENIX_ENABLED` | `false` | Turns on Phoenix tracing (needs the `tracing` extra) |

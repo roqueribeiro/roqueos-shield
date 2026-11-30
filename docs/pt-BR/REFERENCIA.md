@@ -266,6 +266,7 @@ Os campos de IA e de escopo também podem ser definidos na tela (tabela `app_set
 | `LLM_API_KEY` | vazio | Chave do backend local. Vinda do ambiente, trava também o `LLM_API_BASE` |
 | `ALLOW_CLOUD_FALLBACK` | `false` | Com modelo primário local (`LLM_API_BASE` definido) que falha, a triagem falha em vez de mandar os achados para o `LLM_FALLBACK_MODEL` na nuvem. `true` permite essa travessia, sempre com aviso no log. Fallback de nuvem para nuvem não muda |
 | `LLM_INVESTIGATION_MODEL` | vazio | Modelo do loop do agente; vazio usa o `LLM_MODEL` |
+| `AI_TRIAGE_CONCURRENCY` | `0` | Lotes de triagem ao modelo ao mesmo tempo (0 a 16). `0` é automático: 1 para endpoint local (`LLM_API_BASE`, `ollama/`, `lm_studio/`), 4 para provedor de nuvem. Gateway local com vários slots declara o seu número |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` | vazio | Chaves dos provedores |
 | `LLM_LOCAL_BASE_URL`, `LLM_LOCAL_MODEL` | `http://ollama:11434/v1`, `ollama/qwen2.5:32b-instruct-q4_K_M` | Aliases legados, não lidos pelo gateway |
 | `PHOENIX_ENABLED` | `false` | Liga o tracing do Phoenix (precisa do extra `tracing`) |

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Triagem de IA em lotes paralelos.** Os lotes de 6 achados iam ao modelo um por vez: 346 achados (58 lotes) no shield central em 19/11/2026 passaram do `job_timeout` de 3600 s do arq e o scan morreu na triagem. Agora vários lotes vão juntos, até `AI_TRIAGE_CONCURRENCY`; em `0` (padrão), 1 para endpoint local (LM Studio e Ollama atendem um pedido por vez por padrão) e 4 para provedor de nuvem. Gateway local com vários slots declara o seu número. Lote que falha recebe a triagem determinística com o motivo, sem levar os outros.
 - **Scanners de um scan rodam juntos.** Até `SCAN_ADAPTER_CONCURRENCY` (padrão 3) de cada vez. Em série, um scan de REPO somava cinco scanners com teto de 1800 s cada contra o `job_timeout` de 3600 s do arq; agora leva o tempo do mais lento. Scanner que falha vai para `scanners_skipped` sem derrubar os outros, e o resultado sai na ordem pedida. A fase é o primeiro scanner da lista que ainda não terminou, então o passo a passo da tela (aqui e no RoqueOS) continua andando em ordem sem mudar nada no front. `SCAN_ADAPTER_CONCURRENCY=1` volta ao comportamento em série.
 
 ### Fixed
