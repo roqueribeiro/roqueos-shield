@@ -3,6 +3,7 @@
 Rotas (prefixo `/ui/api`):
   GET  /scans            — últimos 50 scans com counts/phase
   GET  /scans/{id}        — detalhe de um scan + findings counts
+  GET  /scans/{id}/ai-live — a triagem de IA enquanto o modelo escreve (efêmero, Redis)
   GET  /findings          — filtros: scan_id, severity, source_tool, limit
   GET  /ai-runs           — últimas 100 chamadas LLM
   GET  /ai-runs/stats     — agregações: count by model, p50/p95 latency, fallback rate
@@ -25,6 +26,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import desc, func
 from sqlmodel import col, select
 
+from orchestrator.ai import ao_vivo
 from orchestrator.ai.observability import sse_stream
 from orchestrator.api import deps
 from orchestrator.api.deps import SessionDep
@@ -223,6 +225,20 @@ async def list_findings(
         }
         for r in rows
     ]
+
+
+@router.get("/scans/{scan_id}/ai-live")
+async def scan_ai_live(scan_id: UUID, _token: UIToken) -> dict[str, Any]:
+    """O que o modelo está escrevendo agora, chamada a chamada (ver `ai/ao_vivo.py`).
+
+    `chamadas` traz, por chamada: lote, estado (`aguardando`, `gerando`, `concluida`,
+    `falhou`), tempo até o primeiro token, raciocínio e resposta já redigidos pelo
+    scrubber. Efêmero: expira do Redis horas depois do scan, e o que vale como
+    resultado continua sendo o `ai_runs` do detalhe e a triagem gravada no achado.
+    `disponivel=false` diz que o Redis não respondeu, para a tela não confundir com
+    um modelo calado.
+    """
+    return await ao_vivo.ler(scan_id)
 
 
 @router.get("/ai-runs")

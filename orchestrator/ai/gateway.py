@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -33,6 +33,7 @@ from litellm.exceptions import (  # noqa: E402
     ServiceUnavailableError,
 )
 
+from orchestrator.ai.ao_vivo import ChamadaAoVivo  # noqa: E402
 from orchestrator.config import settings  # noqa: E402
 
 # Reasoning models (claude-opus-4-*, OpenAI o-series) reject params like
@@ -76,6 +77,7 @@ async def complete(
     purpose: str = "unknown",
     scan_id: UUID | None = None,
     finding_count: int = 0,
+    ao_vivo: Mapping[str, Any] | None = None,
 ) -> str:
     """Chama LLM. Tenta `model` (default `settings.LLM_MODEL`); cai pro fallback se quebrar.
 
@@ -83,6 +85,9 @@ async def complete(
         purpose: rótulo da chamada — `triage`/`investigation`/`dedup`/`narrative`/...
         scan_id: associação opcional pra telemetria por scan.
         finding_count: nº de findings nesse batch (telemetria).
+        ao_vivo: com `scan_id`, pede a resposta em streaming e publica o que chega
+            (raciocínio e texto) para a tela, com estes metadados (lote, total...).
+            Ver `orchestrator.ai.ao_vivo`. O retorno é o mesmo do modo sem stream.
 
     Returns:
         O texto da resposta (o `.choices[0].message.content`).
@@ -99,12 +104,15 @@ async def complete(
     t0 = time.perf_counter()
     try:
         log.debug("llm.call", model=primary, api_base=primary_api_base, purpose=purpose)
-        r = await acompletion(
+        r = await _chamar(
             model=primary,
             messages=msg_list,
             max_tokens=max_tokens,
             temperature=temperature,
-            **extra,
+            extra=extra,
+            purpose=purpose,
+            scan_id=scan_id,
+            ao_vivo=ao_vivo,
         )
         latency_ms = int((time.perf_counter() - t0) * 1000)
         text = _extract_text(r)
@@ -168,12 +176,16 @@ async def complete(
                     "(o scrubber é a única barreira). ALLOW_CLOUD_FALLBACK=false proíbe.",
                 )
             t1 = time.perf_counter()
-            r = await acompletion(
+            r = await _chamar(
                 model=fallback,
                 messages=msg_list,
                 max_tokens=max_tokens,
                 temperature=temperature,
-                **fallback_extra,
+                extra=fallback_extra,
+                purpose=f"{purpose}.fallback",
+                scan_id=scan_id,
+                ao_vivo=ao_vivo,
+                fallback=True,
             )
             fallback_latency = int((time.perf_counter() - t1) * 1000)
             text = _extract_text(r)
@@ -209,6 +221,68 @@ async def complete(
             error=f"{type(e).__name__}: {e}"[:500],
         )
         raise
+
+
+async def _chamar(
+    *,
+    model: str,
+    messages: list[dict[str, Any]],
+    max_tokens: int,
+    temperature: float,
+    extra: dict[str, Any],
+    purpose: str,
+    scan_id: UUID | None,
+    ao_vivo: Mapping[str, Any] | None,
+    fallback: bool = False,
+) -> Any:
+    """Uma chamada ao litellm; em streaming quando há para onde publicar.
+
+    Sem `ao_vivo` (ou sem scan), é o `acompletion` de sempre. Com, a resposta vem em
+    pedaços, cada pedaço alimenta a `ChamadaAoVivo`, e no fim o
+    `stream_chunk_builder` remonta a mesma `ModelResponse` que o modo sem stream
+    devolveria (texto, `reasoning_content` e `usage`), para o resto do gateway não
+    saber a diferença. `include_usage` pede os tokens no último pedaço; servidor que
+    não aceita o parâmetro o perde pelo `drop_params`, e o litellm estima a contagem.
+    """
+    if ao_vivo is None or scan_id is None:
+        return await acompletion(
+            model=model,
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **extra,
+        )
+    chamada = ChamadaAoVivo(scan_id, purpose=purpose, model=model, meta=ao_vivo, fallback=fallback)
+    await chamada.iniciar()
+    try:
+        stream = await acompletion(
+            model=model,
+            messages=messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            stream=True,
+            stream_options={"include_usage": True},
+            **extra,
+        )
+        pedacos: list[Any] = []
+        async for pedaco in stream:
+            pedacos.append(pedaco)
+            await chamada.receber(pedaco)
+        resposta = litellm.stream_chunk_builder(pedacos, messages=messages)
+        if resposta is None:
+            # Stream que fecha sem um pedaço é falha, não resposta vazia: sem isto o
+            # lote virava "a IA não devolveu triagem" sem dizer que o modelo não falou.
+            raise APIError(
+                status_code=502,
+                message="o modelo encerrou o stream sem enviar nada",
+                llm_provider="",
+                model=model,
+            )
+    except BaseException as e:
+        await chamada.falhar(e)
+        raise
+    await chamada.concluir(_extract_usage(resposta))
+    return resposta
 
 
 def _routable_model(model: str, api_base: str | None) -> str:
@@ -314,6 +388,7 @@ async def complete_json(
     purpose: str = "unknown",
     scan_id: UUID | None = None,
     finding_count: int = 0,
+    ao_vivo: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Como complete(), mas força JSON e parseia."""
     text = await complete(
@@ -325,6 +400,7 @@ async def complete_json(
         purpose=purpose,
         scan_id=scan_id,
         finding_count=finding_count,
+        ao_vivo=ao_vivo,
     )
     try:
         dados: dict[str, Any] = json.loads(text)
