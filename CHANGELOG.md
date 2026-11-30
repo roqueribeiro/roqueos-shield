@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Triagem de IA ao vivo.** A aba de IA mostrava "lote enviado" e, um minuto depois, a chamada registrada, sem nada no meio. Agora o gateway pede a resposta em streaming e a aba ganha o painel **Modelo ao vivo**: uma entrada por lote, preenchendo enquanto o modelo escreve, com o estado (aguardando o primeiro token, gerando, concluída, falhou), o tempo até o primeiro token, pedaços e ritmo, o raciocínio (o `reasoning_content` do provedor ou o `<think>` do Qwen e do DeepSeek) e a resposta. Rota nova `GET /ui/api/scans/{id}/ai-live` (`scans:read`). O retrato fica no Redis por 6 horas, passa pelo scrubber antes de sair e nunca vai para o log nem para o banco. A triagem, o parse e o `ai_runs` continuam os mesmos.
+
 ## [0.7.4] - 2026-11-20
 
 ### Security

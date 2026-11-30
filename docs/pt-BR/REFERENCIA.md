@@ -206,6 +206,7 @@ Permissão `pública` quer dizer sem credencial; `qualquer` quer dizer qualquer 
 | users | `GET`/`POST /users` | `users:manage` | Lista; cria (`email`, `name`, `role` default `viewer`, `password` opcional). O token aparece uma vez |
 | users | `PATCH /users/{id}/role`, `POST /users/{id}/deactivate`, `POST /users/{id}/rotate-token`, `PUT /users/{id}/password` | `users:manage` | 409 `é o último admin ativo` protege o último admin |
 | ui | `GET /ui/api/scans`, `GET /ui/api/scans/{id}`, `GET /ui/api/findings`, `GET /ui/api/ai-runs`, `GET /ui/api/ai-runs/stats` | `scans:read` | As leituras agregadas que a tela, a CLI e o MCP usam. O detalhe do scan traz os campos de cobertura |
+| ui | `GET /ui/api/scans/{id}/ai-live` | `scans:read` | A triagem de IA enquanto o modelo escreve: uma entrada por chamada com estado, tempo até o primeiro token, raciocínio e resposta (redigidos). Efêmero, do Redis; `disponivel: false` quando o Redis não responde |
 | ui | `GET /ui/api/events[?scan_id=]` | `scans:read` | Server-Sent Events: logs e fases ao vivo. `?token=` só é aceito aqui, e só com o `APP_TOKEN` |
 | mcp | `POST /mcp` | qualquer | MCP por HTTP ([seção 5](#5-servidor-mcp)). `GET /mcp` responde 405 |
 

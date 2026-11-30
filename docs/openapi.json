@@ -5687,6 +5687,60 @@
         ]
       }
     },
+    "/ui/api/scans/{scan_id}/ai-live": {
+      "get": {
+        "description": "O que o modelo está escrevendo agora, chamada a chamada (ver `ai/ao_vivo.py`).\n\n`chamadas` traz, por chamada: lote, estado (`aguardando`, `gerando`, `concluida`,\n`falhou`), tempo até o primeiro token, raciocínio e resposta já redigidos pelo\nscrubber. Efêmero: expira do Redis horas depois do scan, e o que vale como\nresultado continua sendo o `ai_runs` do detalhe e a triagem gravada no achado.\n`disponivel=false` diz que o Redis não respondeu, para a tela não confundir com\num modelo calado.",
+        "operationId": "scan_ai_live_ui_api_scans__scan_id__ai_live_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Scan Ai Live Ui Api Scans  Scan Id  Ai Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "Sessao": []
+          }
+        ],
+        "summary": "Scan Ai Live",
+        "tags": [
+          "ui"
+        ]
+      }
+    },
     "/users": {
       "get": {
         "operationId": "list_users_users_get",

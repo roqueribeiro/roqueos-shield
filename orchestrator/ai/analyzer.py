@@ -149,9 +149,11 @@ async def triage_batch(
     triages_by_id: dict[str, dict[str, Any]] = {}
     falhas: list[str] = []
 
+    total_de_lotes = (len(eligible) + batch_size - 1) // batch_size
     for i in range(0, len(eligible), batch_size):
         batch = eligible[i : i + batch_size]
-        log.info("ai.triage_batch", batch=i // batch_size + 1, size=len(batch))
+        lote = i // batch_size + 1
+        log.info("ai.triage_batch", batch=lote, size=len(batch))
         try:
             user = (
                 _TRIAGE_INSTRUCTIONS
@@ -169,11 +171,13 @@ async def triage_batch(
                 purpose="triage",
                 scan_id=scan_id,
                 finding_count=len(batch),
+                # A tela acompanha o lote enquanto o modelo escreve (ai/ao_vivo.py).
+                ao_vivo={"lote": lote, "lotes": total_de_lotes, "achados": len(batch)},
             )
         except Exception as e:  # noqa: BLE001
             log.error(
                 "ai.triage_batch_failed",
-                batch=i // batch_size + 1,
+                batch=lote,
                 error=str(e),
                 scan_id=str(scan_id) if scan_id else None,
             )
