@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Progresso ao vivo que vem do worker.** O buffer do SSE era memória de processo e o scan roda no worker: no compose e no standalone, o `/ui/api/events` transmitia só o log da API, e a tela andava porque o polling de 4s lia o banco. Agora o worker publica fase e log no canal `roqueshield:eventos` do Redis (`orchestrator/ai/eventos.py`) e a API assina no lifespan. O stream com `?scan_id=` leva só as linhas daquele scan (o job amarra o `scan_id` em toda linha), em vez de misturar os até quatro jobs que o arq roda juntos.
+- **Log do worker sem redação.** A configuração do structlog morava só no lifespan da API; o worker rodava com o default, sem o `redaction_processor` (credencial em URL `user:senha@` ia crua para o stdout do processo que fala com os scanners) e ignorando `LOG_FORMAT=json`. Os dois processos agora usam `orchestrator/logs.py`.
+
 ## [0.7.4] - 2026-11-20
 
 ### Security

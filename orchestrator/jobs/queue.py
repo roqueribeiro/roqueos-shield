@@ -20,11 +20,23 @@ def _redis_settings() -> RedisSettings:
 
 
 async def startup(ctx: dict[str, Any]) -> None:
+    # O worker configura o log como a API (redação, formato, ring buffer) e publica
+    # fase e log no canal de eventos, que a API assina para o SSE. `ctx["redis"]` é a
+    # conexão do próprio arq: nenhuma conexão nova por processo.
+    from orchestrator.ai import eventos
+    from orchestrator.logs import configurar
+
+    configurar()
+    eventos.ativar_publicacao(ctx["redis"])
     log.info("worker.startup")
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
+    from orchestrator.ai import eventos
+
     log.info("worker.shutdown")
+    await eventos.esvaziar()
+    eventos.desativar_publicacao()
 
 
 # Late import pra evitar ciclo: queue.py é importado pelos workers,

@@ -204,7 +204,7 @@ Every route, body and status code: [REFERENCE, section 4](REFERENCE.md#4-rest-ap
 
 ## 5. Live progress over SSE
 
-`GET /ui/api/events?scan_id=<id>` answers `text/event-stream` with two event types: `phase` (the scan's phase and progress) and `log` (one log entry as JSON), plus `: keepalive` comments. It takes any API credential with `scans:read`: the `X-API-Token` header, a Bearer session or the cookie.
+`GET /ui/api/events?scan_id=<id>` answers `text/event-stream` with two event types: `phase` (the scan's phase and progress) and `log` (one log entry as JSON), plus `: keepalive` comments. With `scan_id`, the `log` events are only that scan's lines, including the worker's (they reach the API through Redis). It takes any API credential with `scans:read`: the `X-API-Token` header, a Bearer session or the cookie.
 
 A browser `EventSource` cannot send headers, which is why the web UI uses the cookie. There is also a legacy `?token=` parameter, accepted only on this route and only with the `APP_TOKEN`; any other route refuses it with `401` so the token does not end up in logs and `Referer` headers. Do not build on it.
 

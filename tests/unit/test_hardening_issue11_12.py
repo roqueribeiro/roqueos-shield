@@ -82,10 +82,21 @@ def test_processor_redige_campos_e_chaves_mas_nao_o_nome_do_evento():
 
 
 def test_redacao_roda_antes_do_buffer_do_sse():
-    from orchestrator import main
+    # A configuração mora em `orchestrator/logs.py`, a mesma da API e do worker. O
+    # buffer do SSE (e o canal de eventos do worker) só vê o que já foi redigido.
+    import structlog
 
-    fonte = Path(main.__file__).read_text(encoding="utf-8")
-    assert fonte.index("redaction_processor,") < fonte.index("log_processor,  #")
+    from orchestrator.ai.observability import log_processor
+    from orchestrator.domain.redaction import redaction_processor
+    from orchestrator.logs import configurar
+
+    antes = structlog.get_config()
+    try:
+        configurar()
+        procs = structlog.get_config()["processors"]
+        assert procs.index(redaction_processor) < procs.index(log_processor)
+    finally:
+        structlog.configure(**antes)  # outros testes leem o formato do log
 
 
 # ------------------------------------------------------------ rate limit (#11 a)
