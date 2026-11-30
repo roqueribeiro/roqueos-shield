@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Scanners de um scan rodam juntos.** Até `SCAN_ADAPTER_CONCURRENCY` (padrão 3) de cada vez. Em série, um scan de REPO somava cinco scanners com teto de 1800 s cada contra o `job_timeout` de 3600 s do arq; agora leva o tempo do mais lento. Scanner que falha vai para `scanners_skipped` sem derrubar os outros, e o resultado sai na ordem pedida. A fase é o primeiro scanner da lista que ainda não terminou, então o passo a passo da tela (aqui e no RoqueOS) continua andando em ordem sem mudar nada no front. `SCAN_ADAPTER_CONCURRENCY=1` volta ao comportamento em série.
+
 ### Fixed
 
 - **Progresso ao vivo que vem do worker.** O buffer do SSE era memória de processo e o scan roda no worker: no compose e no standalone, o `/ui/api/events` transmitia só o log da API, e a tela andava porque o polling de 4s lia o banco. Agora o worker publica fase e log no canal `roqueshield:eventos` do Redis (`orchestrator/ai/eventos.py`) e a API assina no lifespan. O stream com `?scan_id=` leva só as linhas daquele scan (o job amarra o `scan_id` em toda linha), em vez de misturar os até quatro jobs que o arq roda juntos.

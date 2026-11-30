@@ -173,7 +173,7 @@ Depois a API responde `202`, o `arq` enfileira o `run_scan_job` (job id `scan-<u
 | Fase | O que acontece |
 | --- | --- |
 | `queued` | A linha do scan vai para `RUNNING` |
-| `<scanner>_running` | Um adapter de cada vez, em sequência. A fase leva o nome do scanner (`nmap_running`, `zap_running`) |
+| `<scanner>_running` | Até `SCAN_ADAPTER_CONCURRENCY` adapters rodam juntos (padrão 3; 1 roda em sequência). A fase é o primeiro scanner da ordem pedida que ainda não terminou, então ela só anda para a frente e nunca marca como feito um scanner que está rodando; um scanner posterior que já começou ainda aparece como pendente |
 | `dedup` | `heuristic_dedup` |
 | `ai_triage` | `triage_batch` em todo achado, low e info incluídos (seção 7) |
 | `reporting` | O HTML técnico é renderizado **antes** da persistência, de propósito: o caminho precisa existir para entrar na linha do scan, senão `GET /reports/{id}` devolve 404 |
@@ -351,7 +351,7 @@ Antes de testar um ativo real: autorização por escrito e janela combinada. O M
 ## 15. Limites conhecidos
 
 - **Dois adapters nunca são construídos.** `censys` e `kube_bench` existem e têm teste, mas caminho de produção nenhum os instancia. Por isso um alvo `k8s_resource` não tem scanner na esteira do scan: o `POST /scans` o recusa com 422, e um `run_scan` direto termina `FAILED` com o motivo em `scanners_skipped`.
-- **Adapters em sequência, um host.** A esteira roda um adapter depois do outro; não há scan distribuído. O compose de produção pode rodar mais workers (`--scale worker=N`), o que espalha scans, não os adapters de um scan.
+- **Um host por scan.** Os adapters de um scan rodam juntos no mesmo worker, até `SCAN_ADAPTER_CONCURRENCY`; não há scan distribuído. O compose de produção pode rodar mais workers (`--scale worker=N`), o que espalha scans, não os adapters de um scan. Com ZAP e nuclei juntos a carga sobre o alvo dobra: use `SCAN_ADAPTER_CONCURRENCY=1` quando a janela acordada com o dono pedir uma ferramenta de cada vez.
 - **Sem agendamento e sem diff entre execuções.** Cada scan é avulso; a comparação entre rodadas fica com quem chama (o `deduped_key` é o que permite).
 - **DNS rebinding.** O portão de escopo resolve o nome na validação; não resolve de novo na hora do scan.
 - **O scan autenticado** cobre cabeçalhos e uma URL de OpenAPI para `zap` e `nuclei`. Não há gravação de fluxo de login, nem multi-tenancy (isolamento por organização ou projeto).

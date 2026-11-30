@@ -319,6 +319,7 @@ The AI and scope fields can also be set in the screen (`app_settings` table). **
 | `ZAP_API_KEY` | empty | ZAP API key. Standalone: generated |
 | `TRIVY_SERVER_URL` | `http://trivy:4954` | Trivy server. Standalone: empty, client mode with a local cache |
 | `SEMGREP_RULES_DIR` | `/opt/semgrep-rules` | Offline ruleset baked in the image. Missing or empty falls back to registry packs |
+| `SCAN_ADAPTER_CONCURRENCY` | `3` | Scanners of one scan running at the same time (1 to 8). `1` runs them in sequence, one tool at a time against the target |
 | `GREENBONE_HOST`, `GREENBONE_PORT`, `GREENBONE_USERNAME`, `GREENBONE_PASSWORD` | empty, `9390`, `admin`, empty | Greenbone/OpenVAS (opt-in) |
 | `GITHUB_TOKEN`, `SHODAN_API_KEY`, `CENSYS_API_ID`, `CENSYS_API_SECRET` | empty | OSINT sources |
 | `DEFECTDOJO_URL`, `DEFECTDOJO_API_KEY` | empty | DefectDojo export |

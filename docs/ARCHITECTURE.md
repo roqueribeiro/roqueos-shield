@@ -173,7 +173,7 @@ Then the API answers `202`, `arq` enqueues `run_scan_job` (job id `scan-<uuid>`)
 | Phase | What happens |
 | --- | --- |
 | `queued` | The scan row goes to `RUNNING` |
-| `<scanner>_running` | One adapter at a time, in sequence. The phase carries the scanner's name (`nmap_running`, `zap_running`) |
+| `<scanner>_running` | Up to `SCAN_ADAPTER_CONCURRENCY` adapters run together (default 3; 1 runs them in sequence). The phase is the first scanner in the requested order that has not finished, so it only moves forward and never marks a running scanner as done; a later scanner that already started still shows as pending |
 | `dedup` | `heuristic_dedup` |
 | `ai_triage` | `triage_batch` on every finding, low and info included (section 7) |
 | `reporting` | The technical HTML is rendered **before** persistence, on purpose: its path has to exist to be written on the scan row, or `GET /reports/{id}` returns 404 |
@@ -351,7 +351,7 @@ Before testing a real asset: written authorization and an agreed window. Metaspl
 ## 15. Known limits
 
 - **Two adapters are never constructed.** `censys` and `kube_bench` exist and are tested, but no production path instantiates them. A `k8s_resource` target therefore has no scanner in the scan pipeline: `POST /scans` refuses it with 422, and a direct `run_scan` ends `FAILED` with the reason under `scanners_skipped`.
-- **Sequential adapters, one host.** The pipeline runs one adapter after another; there is no distributed scan. The production compose can run more workers (`--scale worker=N`), which spreads scans, not the adapters of one scan.
+- **One host per scan.** The adapters of one scan run together in the same worker, up to `SCAN_ADAPTER_CONCURRENCY`; there is no distributed scan. The production compose can run more workers (`--scale worker=N`), which spreads scans, not the adapters of one scan. With ZAP and nuclei together the load on the target doubles: set `SCAN_ADAPTER_CONCURRENCY=1` when the window agreed with the owner asks for one tool at a time.
 - **No scheduling and no diff between runs.** Each scan is one-shot; comparison between runs is left to the caller (the `deduped_key` makes it possible).
 - **DNS rebinding.** The scope gate resolves names at validation time; it does not resolve again at scan time.
 - **Authenticated scanning** covers headers and an OpenAPI URL for `zap` and `nuclei`. There is no login flow recording, and no multi-tenancy (isolation per organization or project).
