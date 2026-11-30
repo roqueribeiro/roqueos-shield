@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # ferramenta exige raciocínio e contexto grande — Qwen 27B q4 com 8-16k satura
     # em poucos turnos. Vazio = usa o LLM_MODEL.
     LLM_INVESTIGATION_MODEL: str = ""
+    # Lotes de triagem ao modelo ao mesmo tempo. 0 = automático: 1 para endpoint local
+    # (LLM_API_BASE ou ollama/, lm_studio/), 4 para nuvem. Gateway local com vários
+    # slots declara o número. Em série, 346 achados passaram do job_timeout do arq.
+    AI_TRIAGE_CONCURRENCY: int = Field(default=0, ge=0, le=16)
     # Liga o loop agêntico da investigação (ReAct com ferramenta real no Kali).
     # A coleira (fase/escopo/anti-injeção/dry_run) vale sempre; ver
     # `orchestrator.ai.agentic.executor`. False volta ao parecer de um prompt só.

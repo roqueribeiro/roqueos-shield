@@ -5,6 +5,7 @@ Recebe lote de Findings, devolve lote de AITriage (1:1).
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -150,41 +151,31 @@ async def triage_batch(
     falhas: list[str] = []
 
     total_de_lotes = (len(eligible) + batch_size - 1) // batch_size
-    for i in range(0, len(eligible), batch_size):
+    # Lotes em paralelo, com teto. Em série, 346 achados (58 lotes) no shield central em
+    # 19/11/2026 passaram do job_timeout de 3600 s do arq e o scan morreu na triagem.
+    # O teto é por provedor: endpoint local costuma ter um slot só (ver
+    # `concorrencia_da_triagem`). Cada lote grava o seu resultado; a junção é na ordem.
+    teto = concorrencia_da_triagem(used_model)
+    log.info("ai.triage_concurrency", lotes=total_de_lotes, teto=teto)
+
+    limite = asyncio.Semaphore(teto)
+
+    async def um_lote(i: int) -> dict[str, dict[str, Any]]:
         batch = eligible[i : i + batch_size]
         lote = i // batch_size + 1
-        log.info("ai.triage_batch", batch=lote, size=len(batch))
-        try:
-            user = (
-                _TRIAGE_INSTRUCTIONS
-                + "\n\nFINDINGS:\n"
-                + json.dumps([_finding_to_compact(f) for f in batch], ensure_ascii=False)
-            )
-            response = await complete_json(
-                [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                model=used_model,
-                cache_system=True,
-                max_tokens=_TRIAGE_MAX_TOKENS,
-                purpose="triage",
+        async with limite:
+            return await _triar_lote(
+                batch,
+                lote=lote,
+                total_de_lotes=total_de_lotes,
+                system=system,
+                used_model=used_model,
                 scan_id=scan_id,
-                finding_count=len(batch),
-                # A tela acompanha o lote enquanto o modelo escreve (ai/ao_vivo.py).
-                ao_vivo={"lote": lote, "lotes": total_de_lotes, "achados": len(batch)},
+                falhas=falhas,
             )
-        except Exception as e:  # noqa: BLE001
-            log.error(
-                "ai.triage_batch_failed",
-                batch=lote,
-                error=str(e),
-                scan_id=str(scan_id) if scan_id else None,
-            )
-            falhas.append(str(e).splitlines()[0][:200])
-            continue
 
-        triages_by_id.update(_reconciliar(batch, response.get("triages") or []))
+    for parcial in await asyncio.gather(*(um_lote(i) for i in range(0, len(eligible), batch_size))):
+        triages_by_id.update(parcial)
 
     por_ia = 0
     sem_ia: list[Finding] = []
@@ -226,6 +217,70 @@ async def triage_batch(
 
     log.info("ai.triage_done", triaged=por_ia, deterministic=len(sem_ia), skipped=skipped)
     return findings
+
+
+async def _triar_lote(
+    batch: list[Finding],
+    *,
+    lote: int,
+    total_de_lotes: int,
+    system: str,
+    used_model: str,
+    scan_id: Any,
+    falhas: list[str],
+) -> dict[str, dict[str, Any]]:
+    """Um lote ao modelo. Falha vai para `falhas` e o lote volta vazio: os achados dele
+    recebem a triagem determinística com o motivo, nunca somem."""
+    log.info("ai.triage_batch", batch=lote, size=len(batch))
+    try:
+        user = (
+            _TRIAGE_INSTRUCTIONS
+            + "\n\nFINDINGS:\n"
+            + json.dumps([_finding_to_compact(f) for f in batch], ensure_ascii=False)
+        )
+        response = await complete_json(
+            [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            model=used_model,
+            cache_system=True,
+            max_tokens=_TRIAGE_MAX_TOKENS,
+            purpose="triage",
+            scan_id=scan_id,
+            finding_count=len(batch),
+            # A tela acompanha o lote enquanto o modelo escreve (ai/ao_vivo.py).
+            ao_vivo={"lote": lote, "lotes": total_de_lotes, "achados": len(batch)},
+        )
+    except Exception as e:  # noqa: BLE001  vira triagem determinística com o motivo
+        log.error(
+            "ai.triage_batch_failed",
+            batch=lote,
+            error=str(e),
+            scan_id=str(scan_id) if scan_id else None,
+        )
+        falhas.append(str(e).splitlines()[0][:200])
+        return {}
+    return _reconciliar(batch, response.get("triages") or [])
+
+
+_PREFIXOS_LOCAIS = ("ollama/", "ollama_chat/", "lm_studio/")
+CONCORRENCIA_NUVEM = 4
+
+
+def concorrencia_da_triagem(model: str) -> int:
+    """Quantos lotes de triagem vão ao modelo ao mesmo tempo.
+
+    `AI_TRIAGE_CONCURRENCY` > 0 manda. Em 0 (padrão): 1 para endpoint local (LM Studio
+    e Ollama atendem um pedido por vez por padrão, e mandar mais só enfileira no
+    servidor, contando o tempo de espera contra o timeout de cada chamada) e
+    `CONCORRENCIA_NUVEM` para provedor de nuvem. Gateway local com vários slots (o
+    LiteLLM das DGX, LM Studio com parallel) declara o seu número.
+    """
+    if settings.AI_TRIAGE_CONCURRENCY > 0:
+        return settings.AI_TRIAGE_CONCURRENCY
+    local = bool(settings.LLM_API_BASE) or model.startswith(_PREFIXOS_LOCAIS)
+    return 1 if local else CONCORRENCIA_NUVEM
 
 
 TRIAGEM_DETERMINISTICA = "deterministico (IA indisponível)"
