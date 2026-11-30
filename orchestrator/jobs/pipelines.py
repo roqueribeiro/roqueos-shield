@@ -452,6 +452,41 @@ def _achados_do_codigo_enviado(
     return novos
 
 
+class _FaseDosScanners:
+    """A fase que a tela vê enquanto vários scanners rodam juntos.
+
+    A tela (aqui e no roqueos-front) desenha um passo por scanner, na ordem pedida
+    (`<scanner>_running`), e marca como feito tudo o que vem antes da fase atual. Com
+    scanners em paralelo, a fase é a do PRIMEIRO da lista que ainda não terminou:
+    ela só anda para a frente, e nunca marca como feito um scanner que está rodando.
+    O preço é mostrar como pendente um scanner posterior que já começou.
+    """
+
+    def __init__(self, scan_id: UUID, ordem: list[str]) -> None:
+        self.scan_id = scan_id
+        self.ordem = ordem
+        self.terminados: set[str] = set()
+        self.atual: str | None = None
+        self._trava = asyncio.Lock()
+
+    async def comecou(self, nome: str) -> None:
+        await self._publicar()
+
+    async def terminou(self, nome: str) -> None:
+        self.terminados.add(nome)
+        await self._publicar()
+
+    async def _publicar(self) -> None:
+        async with self._trava:
+            pendente = next((n for n in self.ordem if n not in self.terminados), None)
+            if pendente is None or pendente == self.atual:
+                return
+            self.atual = pendente
+            fase = f"{pendente}_running"
+            await _update_phase(self.scan_id, fase)
+            emit_phase(str(self.scan_id), fase)
+
+
 async def run_scan(
     target: Target,
     *,
@@ -525,11 +560,14 @@ async def run_scan(
     await _update_phase(scan_id, "queued")
     emit_phase(sid, "queued")
 
-    # roda adapters em sequência (na fase 1, simples). Paralelo vem com arq.
-    for adapter in adapters:
-        phase = f"{adapter.name}_running"
-        await _update_phase(scan_id, phase)
-        emit_phase(sid, phase)
+    # Os adapters de um scan rodam juntos, até `SCAN_ADAPTER_CONCURRENCY` de cada vez.
+    # Em série, um scan de REPO somava cinco scanners com teto de 1800 s cada contra o
+    # job_timeout de 3600 s do arq. Os resultados entram na ordem da lista, não na de
+    # chegada, para `scanners_ran` e os achados não dependerem de quem terminou antes.
+    fase = _FaseDosScanners(scan_id, [a.name for a in adapters])
+    limite = asyncio.Semaphore(max(1, settings.SCAN_ADAPTER_CONCURRENCY))
+
+    async def um(adapter: ScannerAdapter) -> list[Finding] | BaseException:
         adapter_opts = dict(options.get(adapter.name, {}))
         # Authenticated scanning: feed the auth context to the HTTP scanners
         # ONLY (nmap is a port scanner — headers/openapi are meaningless there).
@@ -540,21 +578,31 @@ async def run_scan(
                 adapter_opts["headers"] = auth_headers
             if openapi_url:
                 adapter_opts["openapi_url"] = openapi_url
-        try:
-            findings = await _run_adapter(adapter, alvo_do_adapter, adapter_opts, scan_id_str=sid)
-            for f in findings:
-                f.scan_id = scan_id  # sobrescreve placeholder dos adapters
-            result.findings.extend(findings)
-            result.scanners_ran.append(adapter.name)
-        except AdapterUnavailableError as e:
+        async with limite:
+            await fase.comecou(adapter.name)
+            try:
+                return await _run_adapter(adapter, alvo_do_adapter, adapter_opts, scan_id_str=sid)
+            except Exception as e:  # noqa: BLE001  vira scanners_skipped abaixo
+                return e
+            finally:
+                await fase.terminou(adapter.name)
+
+    saidas = await asyncio.gather(*(um(a) for a in adapters))
+    for adapter, saida in zip(adapters, saidas, strict=True):
+        if isinstance(saida, AdapterUnavailableError):
             # Cobertura incompleta: o vetor não foi verificado.
-            log.error("adapter.unavailable", adapter=adapter.name, reason=str(e))
-            result.scanners_skipped[adapter.name] = str(e)
-            result.errors.append(f"{adapter.name}: {e}")
-        except Exception as e:  # noqa: BLE001
-            log.exception("adapter.crashed", adapter=adapter.name, error=str(e))
-            result.scanners_skipped[adapter.name] = f"falhou: {e}"
-            result.errors.append(f"{adapter.name}: {e}")
+            log.error("adapter.unavailable", adapter=adapter.name, reason=str(saida))
+            result.scanners_skipped[adapter.name] = str(saida)
+            result.errors.append(f"{adapter.name}: {saida}")
+        elif isinstance(saida, BaseException):
+            log.error("adapter.crashed", adapter=adapter.name, error=str(saida), exc_info=saida)
+            result.scanners_skipped[adapter.name] = f"falhou: {saida}"
+            result.errors.append(f"{adapter.name}: {saida}")
+        else:
+            for f in saida:
+                f.scan_id = scan_id  # sobrescreve placeholder dos adapters
+            result.findings.extend(saida)
+            result.scanners_ran.append(adapter.name)
 
     if code_root is not None:
         result.findings = _achados_do_codigo_enviado(

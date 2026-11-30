@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Triagem de IA ao vivo.** A aba de IA mostrava "lote enviado" e, um minuto depois, a chamada registrada, sem nada no meio. Agora o gateway pede a resposta em streaming e a aba ganha o painel **Modelo ao vivo**: uma entrada por lote, preenchendo enquanto o modelo escreve, com o estado (aguardando o primeiro token, gerando, concluída, falhou), o tempo até o primeiro token, pedaços e ritmo, o raciocínio (o `reasoning_content` do provedor ou o `<think>` do Qwen e do DeepSeek) e a resposta. Rota nova `GET /ui/api/scans/{id}/ai-live` (`scans:read`). O retrato fica no Redis por 6 horas, passa pelo scrubber antes de sair e nunca vai para o log nem para o banco. A triagem, o parse e o `ai_runs` continuam os mesmos.
 
+### Changed
+
+- **Scanners de um scan rodam juntos.** Até `SCAN_ADAPTER_CONCURRENCY` (padrão 3) de cada vez. Em série, um scan de REPO somava cinco scanners com teto de 1800 s cada contra o `job_timeout` de 3600 s do arq; agora leva o tempo do mais lento. Scanner que falha vai para `scanners_skipped` sem derrubar os outros, e o resultado sai na ordem pedida. A fase é o primeiro scanner da lista que ainda não terminou, então o passo a passo da tela (aqui e no RoqueOS) continua andando em ordem sem mudar nada no front. `SCAN_ADAPTER_CONCURRENCY=1` volta ao comportamento em série.
+
+### Fixed
+
+- **Progresso ao vivo que vem do worker.** O buffer do SSE era memória de processo e o scan roda no worker: no compose e no standalone, o `/ui/api/events` transmitia só o log da API, e a tela andava porque o polling de 4s lia o banco. Agora o worker publica fase e log no canal `roqueshield:eventos` do Redis (`orchestrator/ai/eventos.py`) e a API assina no lifespan. O stream com `?scan_id=` leva só as linhas daquele scan (o job amarra o `scan_id` em toda linha), em vez de misturar os até quatro jobs que o arq roda juntos.
+- **Log do worker sem redação.** A configuração do structlog morava só no lifespan da API; o worker rodava com o default, sem o `redaction_processor` (credencial em URL `user:senha@` ia crua para o stdout do processo que fala com os scanners) e ignorando `LOG_FORMAT=json`. Os dois processos agora usam `orchestrator/logs.py`.
+
 ## [0.7.4] - 2026-11-20
 
 ### Security

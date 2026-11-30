@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -78,6 +79,12 @@ class Settings(BaseSettings):
     # registry o semgrep sai com código 0 e ZERO regras. Aponte para outro caminho se você mantém um
     # ruleset próprio; vazio ou inexistente cai nos packs do registry.
     SEMGREP_RULES_DIR: str = "/opt/semgrep-rules"
+    # Quantos scanners de UM scan rodam ao mesmo tempo. Em série, um scan de REPO
+    # somava os cinco (semgrep, gitleaks, trufflehog, trivy, checkov), cada um com teto
+    # de 1800 s, contra o job_timeout de 3600 s do arq. 1 volta ao comportamento em
+    # série (útil quando a janela acordada com o dono do alvo pede uma ferramenta por
+    # vez: ZAP e nuclei em paralelo dobram a carga sobre o alvo).
+    SCAN_ADAPTER_CONCURRENCY: int = Field(default=3, ge=1, le=8)
     ZAP_BASE_URL: str = "http://zap:8090"
     ZAP_API_KEY: str = ""
     TRIVY_SERVER_URL: str = "http://trivy:4954"

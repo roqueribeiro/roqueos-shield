@@ -8,8 +8,8 @@ Serve também o dashboard UI em `/ui` (StaticFiles) + endpoints `/ui/api/*`.
 
 from __future__ import annotations
 
-import logging
-import sys
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,7 +21,6 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from orchestrator import __version__
-from orchestrator.ai.observability import log_processor
 from orchestrator.api.routers import (
     approvals as approvals_router,
 )
@@ -80,26 +79,12 @@ from orchestrator.api.routers import (
     users as users_router,
 )
 from orchestrator.config import settings
-from orchestrator.domain.redaction import redaction_processor
 
 
 def _setup_logging() -> None:
-    level = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
-    logging.basicConfig(level=level, format="%(message)s", stream=sys.stderr)
-    structlog.configure(
-        processors=[
-            structlog.processors.add_log_level,
-            structlog.processors.TimeStamper(fmt="iso"),
-            redaction_processor,  # credencial nunca chega ao stdout nem ao SSE
-            log_processor,  # ring buffer pra UI live logs
-            (
-                structlog.processors.JSONRenderer()
-                if settings.LOG_FORMAT == "json"
-                else structlog.dev.ConsoleRenderer()
-            ),
-        ],
-        wrapper_class=structlog.make_filtering_bound_logger(level),
-    )
+    from orchestrator.logs import configurar
+
+    configurar()
 
 
 @asynccontextmanager
@@ -159,7 +144,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception as e:  # noqa: BLE001
             log.warning("phoenix.setup_failed", error=str(e))
 
-    yield
+    # Fase e log do worker chegam pelo canal de eventos (ver `ai/eventos.py`): sem
+    # esta assinatura o SSE transmitia só o que a própria API logava.
+    from redis.asyncio import Redis
+
+    from orchestrator.ai import eventos
+
+    cliente_eventos = Redis.from_url(
+        settings.REDIS_URL, socket_connect_timeout=2, health_check_interval=30
+    )
+    assinatura = asyncio.create_task(eventos.assinar(cliente_eventos))
+    try:
+        yield
+    finally:
+        assinatura.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await assinatura
+        with contextlib.suppress(Exception):
+            await cliente_eventos.aclose()
 
 
 _DESCRICAO = """

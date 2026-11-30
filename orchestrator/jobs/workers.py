@@ -71,18 +71,21 @@ async def run_scan_job(
         # Pass the requested scan_id so the pipeline UPDATES the scan POST /scans
         # created (the one the UI is watching) instead of minting a new id — which
         # left the UI's scan stuck in `pending` forever.
-        result = await run_scan(
-            target,
-            scanners=scanners or None,
-            options=options or {},
-            scan_id=UUID(scan_id) if scan_id else None,
-            auth_headers=auth_headers or None,
-            openapi_url=openapi_url or None,
-            profile=profile,
-            skip_ai=skip_ai,
-            code_root=code_root,
-            code_error=code_error,
-        )
+        # `scan_id` em toda linha de log do scan, inclusive nas dos adapters: o SSE
+        # filtra por ele, e o arq roda até quatro jobs no mesmo processo.
+        with structlog.contextvars.bound_contextvars(scan_id=scan_id):
+            result = await run_scan(
+                target,
+                scanners=scanners or None,
+                options=options or {},
+                scan_id=UUID(scan_id) if scan_id else None,
+                auth_headers=auth_headers or None,
+                openapi_url=openapi_url or None,
+                profile=profile,
+                skip_ai=skip_ai,
+                code_root=code_root,
+                code_error=code_error,
+            )
     except BaseException as e:
         # O arq cancela o job no `job_timeout` (CancelledError dentro do job) e o
         # processo pode cair no meio. Sem isto o scan ficava `running` para sempre:

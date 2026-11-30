@@ -320,6 +320,7 @@ Os campos de IA e de escopo também podem ser definidos na tela (tabela `app_set
 | `ZAP_API_KEY` | vazio | Chave da API do ZAP. Standalone: gerada |
 | `TRIVY_SERVER_URL` | `http://trivy:4954` | Servidor do Trivy. Standalone: vazio, modo cliente com cache local |
 | `SEMGREP_RULES_DIR` | `/opt/semgrep-rules` | Ruleset offline embarcado na imagem. Ausente ou vazio cai nos packs do registry |
+| `SCAN_ADAPTER_CONCURRENCY` | `3` | Scanners de um scan rodando ao mesmo tempo (1 a 8). `1` roda em sequência, uma ferramenta por vez contra o alvo |
 | `GREENBONE_HOST`, `GREENBONE_PORT`, `GREENBONE_USERNAME`, `GREENBONE_PASSWORD` | vazio, `9390`, `admin`, vazio | Greenbone/OpenVAS (opt-in) |
 | `GITHUB_TOKEN`, `SHODAN_API_KEY`, `CENSYS_API_ID`, `CENSYS_API_SECRET` | vazio | Fontes de OSINT |
 | `DEFECTDOJO_URL`, `DEFECTDOJO_API_KEY` | vazio | Exportação para o DefectDojo |

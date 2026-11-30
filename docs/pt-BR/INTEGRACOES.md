@@ -202,7 +202,7 @@ Toda rota, corpo e código de status: [REFERÊNCIA, seção 4](REFERENCIA.md#4-a
 
 ## 5. Progresso ao vivo por SSE
 
-`GET /ui/api/events?scan_id=<id>` responde `text/event-stream` com dois tipos de evento: `phase` (fase e progresso do scan) e `log` (uma entrada de log em JSON), mais comentários `: keepalive`. Aceita qualquer credencial da API com `scans:read`: o cabeçalho `X-API-Token`, sessão Bearer ou o cookie.
+`GET /ui/api/events?scan_id=<id>` responde `text/event-stream` com dois tipos de evento: `phase` (fase e progresso do scan) e `log` (uma entrada de log em JSON), mais comentários `: keepalive`. Com `scan_id`, os eventos `log` são só as linhas daquele scan, inclusive as do worker (que chegam à API pelo Redis). Aceita qualquer credencial da API com `scans:read`: o cabeçalho `X-API-Token`, sessão Bearer ou o cookie.
 
 O `EventSource` do navegador não manda cabeçalho, por isso a tela usa o cookie. Existe ainda um parâmetro legado `?token=`, aceito só nesta rota e só com o `APP_TOKEN`; qualquer outra rota recusa com `401`, para o token não parar em log e em `Referer`. Não construa em cima dele.
 
