@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-02
+
 ### Added
 
 - **Triagem de IA ao vivo.** A aba de IA mostrava "lote enviado" e, um minuto depois, a chamada registrada, sem nada no meio. Agora o gateway pede a resposta em streaming e a aba ganha o painel **Modelo ao vivo**: uma entrada por lote, preenchendo enquanto o modelo escreve, com o estado (aguardando o primeiro token, gerando, concluída, falhou), o tempo até o primeiro token, pedaços e ritmo, o raciocínio (o `reasoning_content` do provedor ou o `<think>` do Qwen e do DeepSeek) e a resposta. Rota nova `GET /ui/api/scans/{id}/ai-live` (`scans:read`). O retrato fica no Redis por 6 horas, passa pelo scrubber antes de sair e nunca vai para o log nem para o banco. A triagem, o parse e o `ai_runs` continuam os mesmos.
+- **O que foi pedido e o que a IA decidiu, no lote ao vivo.** Cada lote mostra os achados que foram ao modelo e, sob demanda, o prompt inteiro (já redigido); depois da resposta, uma lista por achado com a severidade antes e depois, falso positivo e a justificativa, ou "sem resposta da IA" para o achado que vai receber a triagem determinística. A tela lê a decisão sem parsear o JSON do modelo.
+- **A investigação do agente ao vivo.** O ciclo de tentativas do agente (pensa, pede um comando, a coleira recusa, planeja ou executa, tenta de novo, conclui) só aparecia no fim do `POST /investigate`. Agora cada passo é publicado enquanto acontece (`orchestrator/ai/agente_ao_vivo.py`, Redis por 6 horas, saída de comando pelo scrubber) e lido por `GET /ui/api/findings/{id}/agent-live` (`scans:read`). No detalhe do achado, **Investigar com IA** abre um grafo de tentativas (uma coluna por volta, um nó por comando colorido pela decisão da coleira) e a linha do tempo de cada passo; o texto do modelo de cada volta também aparece no Modelo ao vivo. Planeja por padrão; executar de verdade continua exigindo admin e `AGENT_LIVE_EXECUTION=true`. O contrato do `POST /investigate` não muda.
 
 ### Changed
 

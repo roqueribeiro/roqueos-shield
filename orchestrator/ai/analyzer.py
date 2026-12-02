@@ -9,9 +9,11 @@ import asyncio
 import json
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import structlog
 
+from orchestrator.ai import ao_vivo
 from orchestrator.ai.gateway import complete_json
 from orchestrator.config import settings
 from orchestrator.domain.schemas import AITriage, Finding, Severity
@@ -232,12 +234,10 @@ async def _triar_lote(
     """Um lote ao modelo. Falha vai para `falhas` e o lote volta vazio: os achados dele
     recebem a triagem determinística com o motivo, nunca somem."""
     log.info("ai.triage_batch", batch=lote, size=len(batch))
+    rodada = uuid4().hex
     try:
-        user = (
-            _TRIAGE_INSTRUCTIONS
-            + "\n\nFINDINGS:\n"
-            + json.dumps([_finding_to_compact(f) for f in batch], ensure_ascii=False)
-        )
+        compactos = [_finding_to_compact(f) for f in batch]
+        user = _TRIAGE_INSTRUCTIONS + "\n\nFINDINGS:\n" + json.dumps(compactos, ensure_ascii=False)
         response = await complete_json(
             [
                 {"role": "system", "content": system},
@@ -250,7 +250,26 @@ async def _triar_lote(
             scan_id=scan_id,
             finding_count=len(batch),
             # A tela acompanha o lote enquanto o modelo escreve (ai/ao_vivo.py).
-            ao_vivo={"lote": lote, "lotes": total_de_lotes, "achados": len(batch)},
+            ao_vivo={
+                "lote": lote,
+                "lotes": total_de_lotes,
+                "achados": len(batch),
+                "rodada": rodada,
+                # O que foi pedido: a tela mostra antes da primeira palavra do modelo.
+                "pedido": ao_vivo.pedido(
+                    system,
+                    user,
+                    [
+                        {
+                            "finding_id": c["finding_id"],
+                            "titulo": c["title"],
+                            "ferramenta": c["tool"],
+                            "severidade": str(c["severity"]),
+                        }
+                        for c in compactos
+                    ],
+                ),
+            },
         )
     except Exception as e:  # noqa: BLE001  vira triagem determinística com o motivo
         log.error(
@@ -261,7 +280,38 @@ async def _triar_lote(
         )
         falhas.append(str(e).splitlines()[0][:200])
         return {}
-    return _reconciliar(batch, response.get("triages") or [])
+    casados = _reconciliar(batch, response.get("triages") or [])
+    if scan_id is not None:
+        await ao_vivo.publicar_resultado(scan_id, rodada, _resultado_do_lote(batch, casados))
+    return casados
+
+
+def _resultado_do_lote(batch: list[Finding], casados: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """O que a triagem decidiu, achado a achado, para a tela ler sem parsear o JSON do
+    modelo. Achado sem item casado aparece como `sem_triagem`: ele vai receber a
+    triagem determinística, e a tela diz isso em vez de omitir."""
+    itens: list[dict[str, Any]] = []
+    for f in batch:
+        t = casados.get(str(f.id))
+        base = {
+            "finding_id": str(f.id),
+            "titulo": scrub(f.title),
+            "ferramenta": f.source_tool,
+            "antes": str(f.severity),
+        }
+        if t is None:
+            itens.append({**base, "sem_triagem": True})
+            continue
+        itens.append(
+            {
+                **base,
+                "depois": str(t.get("adjusted_severity") or f.severity),
+                "falso_positivo": bool(t.get("is_likely_false_positive", False)),
+                "owasp": t.get("owasp_top10"),
+                "motivo": scrub(str(t.get("rationale") or ""))[:400],
+            }
+        )
+    return {"itens": itens}
 
 
 _PREFIXOS_LOCAIS = ("ollama/", "ollama_chat/", "lm_studio/")

@@ -4,6 +4,7 @@ Rotas (prefixo `/ui/api`):
   GET  /scans            — últimos 50 scans com counts/phase
   GET  /scans/{id}        — detalhe de um scan + findings counts
   GET  /scans/{id}/ai-live — a triagem de IA enquanto o modelo escreve (efêmero, Redis)
+  GET  /findings/{id}/agent-live — cada tentativa do agente na investigação (efêmero, Redis)
   GET  /findings          — filtros: scan_id, severity, source_tool, limit
   GET  /ai-runs           — últimas 100 chamadas LLM
   GET  /ai-runs/stats     — agregações: count by model, p50/p95 latency, fallback rate
@@ -26,7 +27,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import desc, func
 from sqlmodel import col, select
 
-from orchestrator.ai import ao_vivo
+from orchestrator.ai import agente_ao_vivo, ao_vivo
 from orchestrator.ai.observability import sse_stream
 from orchestrator.api import deps
 from orchestrator.api.deps import SessionDep
@@ -239,6 +240,21 @@ async def scan_ai_live(scan_id: UUID, _token: UIToken) -> dict[str, Any]:
     um modelo calado.
     """
     return await ao_vivo.ler(scan_id)
+
+
+@router.get("/findings/{finding_id}/agent-live")
+async def finding_agent_live(finding_id: UUID, _token: UIToken) -> dict[str, Any]:
+    """A investigação mais recente do agente neste achado, passo a passo (ver
+    `ai/agente_ao_vivo.py`).
+
+    `investigacao.passos` traz cada tentativa em ordem: o que o modelo pensou, o comando
+    que pediu (com fase e hipótese), o que a coleira decidiu (`recusado`, `planejado`
+    em dry_run, `executado` com código e saída redigida) e o veredito. Efêmero, no
+    Redis; o registro auditável é o `audit_log`. `investigacao=null` diz que este
+    achado não foi investigado nas últimas horas; `disponivel=false`, que o Redis não
+    respondeu.
+    """
+    return await agente_ao_vivo.ler_do_achado(finding_id)
 
 
 @router.get("/ai-runs")

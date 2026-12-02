@@ -16,6 +16,7 @@ from typing import Any
 
 import structlog
 
+from orchestrator.ai.agente_ao_vivo import InvestigacaoAoVivo
 from orchestrator.ai.gateway import complete
 from orchestrator.config import settings
 from orchestrator.domain.scrubber import scrub, scrub_dict
@@ -144,9 +145,6 @@ async def _investigate_with_cai(
     (`agentic.executor`), que é quem aplica fase, escopo, anti-injeção e `dry_run`.
     O prompt não tem poder nenhum sobre isso.
     """
-    from orchestrator.ai.agentic.executor import Phase, parse_command, run_in_kali
-    from orchestrator.ai.gateway import complete_with_tools
-
     target_obj = (finding.payload or {}).get("target") or {}
     target_value = target_obj.get("value") or ""
     asset_type = target_obj.get("asset_type")
@@ -166,16 +164,75 @@ async def _investigate_with_cai(
     ]
 
     transcript: list[dict[str, Any]] = []
+    model = settings.LLM_INVESTIGATION_MODEL or None
+    voltas = max(1, min(max_steps, 12))
+    scan_id = getattr(finding, "scan_id", None)
+
+    # A tela acompanha cada tentativa enquanto acontece (ai/agente_ao_vivo.py). O
+    # texto que o modelo escreve em cada volta também entra no "Modelo ao vivo" do
+    # scan, pela mesma `ChamadaAoVivo` da triagem.
+    vivo = InvestigacaoAoVivo(
+        finding.id,
+        scan_id=scan_id,
+        titulo=finding.title,
+        alvo=target_value,
+        dry_run=dry_run,
+        max_voltas=voltas,
+    )
+    # O que foi pedido ao agente, já redigido: a primeira pergunta de quem assiste.
+    vivo.doc["pedido"] = scrub(str(messages[1]["content"]))
+    await vivo.iniciar()
+    try:
+        return await _loop(
+            messages,
+            vivo=vivo,
+            voltas=voltas,
+            model=model,
+            scan_id=scan_id,
+            target_value=target_value,
+            asset_type=asset_type,
+            dry_run=dry_run,
+            transcript=transcript,
+        )
+    except BaseException as e:
+        await vivo.falhar(e)
+        raise
+
+
+async def _loop(
+    messages: list[dict[str, Any]],
+    *,
+    vivo: InvestigacaoAoVivo,
+    voltas: int,
+    model: str | None,
+    scan_id: Any,
+    target_value: str,
+    asset_type: Any,
+    dry_run: bool,
+    transcript: list[dict[str, Any]],
+) -> dict[str, Any]:
+    from orchestrator.ai.agentic.executor import Phase, parse_command, run_in_kali
+    from orchestrator.ai.gateway import complete_with_tools
+
     tool_calls_made = 0
     executed = 0
-    model = settings.LLM_INVESTIGATION_MODEL or None
-
-    for _step in range(max(1, min(max_steps, 12))):
-        msg = await complete_with_tools(messages, tools=_TOOLS, model=model)
+    for step in range(voltas):
+        await vivo.pensando(step + 1)
+        msg = await complete_with_tools(
+            messages,
+            tools=_TOOLS,
+            model=model,
+            scan_id=scan_id,
+            ao_vivo={"investigacao": vivo.id, "volta": step + 1, "voltas": voltas},
+        )
         calls = getattr(msg, "tool_calls", None) or []
         content = getattr(msg, "content", None)
         transcript.append({"role": "assistant", "content": content or "", "tool_calls": len(calls)})
+        await vivo.pensamento(content)
         if not calls:
+            await vivo.concluir(
+                confirmado=None, falso_positivo=None, avaliacao=content or "", proximos=None
+            )
             return _agent_result(transcript, content or "", tool_calls_made, executed, dry_run)
 
         messages.append(
@@ -185,6 +242,12 @@ async def _investigate_with_cai(
             name = call.function.name
             args = _parse_args(call.function.arguments)
             if name == "conclude":
+                await vivo.concluir(
+                    confirmado=bool(args.get("confirmed")),
+                    falso_positivo=args.get("false_positive_likelihood"),
+                    avaliacao=args.get("assessment", ""),
+                    proximos=args.get("next_actions"),
+                )
                 return _agent_result(
                     transcript,
                     args.get("assessment", ""),
@@ -198,8 +261,10 @@ async def _investigate_with_cai(
 
             tool_calls_made += 1
             phase = Phase.EXPLOIT if args.get("phase") == "exploit" else Phase.RECON
+            argv = parse_command(args.get("command") or [])
+            passo = await vivo.comando(argv, phase.value, args.get("rationale"))
             decision = await run_in_kali(
-                parse_command(args.get("command") or []),
+                argv,
                 phase=phase,
                 target=target_value or None,
                 asset_type=asset_type,
@@ -207,6 +272,7 @@ async def _investigate_with_cai(
             )
             if decision.executed:
                 executed += 1
+            await vivo.decisao(passo, decision)
             transcript.append({"role": "tool", "decision": decision.to_audit()})
             messages.append(
                 {
@@ -216,6 +282,7 @@ async def _investigate_with_cai(
                 }
             )
 
+    await vivo.limite()
     return _agent_result(
         transcript, "limite de passos atingido", tool_calls_made, executed, dry_run
     )
@@ -328,14 +395,32 @@ Investigue. Retorne JSON com:
 - next_actions: passos seguros que o operador deveria tomar
 """
 
-    text = await complete(
-        [
-            {"role": "system", "content": _INVESTIGATE_SYSTEM},
-            {"role": "user", "content": user},
-        ],
-        cache_system=True,
-        max_tokens=2048,
+    target_value = ((finding.payload or {}).get("target") or {}).get("value") or ""
+    vivo = InvestigacaoAoVivo(
+        finding.id,
+        scan_id=getattr(finding, "scan_id", None),
+        titulo=finding.title,
+        alvo=target_value,
+        dry_run=dry_run,
+        max_voltas=1,
+        motor="narrative",
     )
+    await vivo.iniciar()
+    await vivo.pensando(1)
+    try:
+        text = await complete(
+            [
+                {"role": "system", "content": _INVESTIGATE_SYSTEM},
+                {"role": "user", "content": user},
+            ],
+            cache_system=True,
+            max_tokens=2048,
+        )
+    except BaseException as e:
+        await vivo.falhar(e)
+        raise
+    # Sem tool use não há tentativa a mostrar: o parecer inteiro vira o veredito.
+    await vivo.concluir(confirmado=None, falso_positivo=None, avaliacao=text, proximos=None)
 
     return {
         "transcript": [{"role": "assistant", "content": text}],

@@ -2581,7 +2581,7 @@
   "info": {
     "description": "\nAPI do **RoqueShield**: teste contínuo de segurança com triagem de IA.\n\n**Como autenticar.** Clique em *Authorize* e cole um token no `ApiToken`. Um admin cria\ntokens por usuário em `POST /users` (ou na tela, em Usuários); o token aparece uma vez\nsó. A tela web usa um cookie de sessão próprio e não precisa disto.\n\n**O contrato do silêncio.** Zero achado só quer dizer \"limpo\" quando\n`coverage_complete` é `true`. Scanner que não rodou aparece em `scanners_skipped` com o\nmotivo, nunca como lista vazia.\n\nTambém: CLI `roqueshield`, servidor MCP em `/mcp` e o AI Fix Bundle em\n`GET /reports/{scan_id}/ai-bundle`.\n",
     "title": "RoqueShield API",
-    "version": "0.7.4"
+    "version": "0.7.5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5572,6 +5572,60 @@
           }
         ],
         "summary": "List Findings",
+        "tags": [
+          "ui"
+        ]
+      }
+    },
+    "/ui/api/findings/{finding_id}/agent-live": {
+      "get": {
+        "description": "A investigação mais recente do agente neste achado, passo a passo (ver\n`ai/agente_ao_vivo.py`).\n\n`investigacao.passos` traz cada tentativa em ordem: o que o modelo pensou, o comando\nque pediu (com fase e hipótese), o que a coleira decidiu (`recusado`, `planejado`\nem dry_run, `executado` com código e saída redigida) e o veredito. Efêmero, no\nRedis; o registro auditável é o `audit_log`. `investigacao=null` diz que este\nachado não foi investigado nas últimas horas; `disponivel=false`, que o Redis não\nrespondeu.",
+        "operationId": "finding_agent_live_ui_api_findings__finding_id__agent_live_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finding Agent Live Ui Api Findings  Finding Id  Agent Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "Sessao": []
+          }
+        ],
+        "summary": "Finding Agent Live",
         "tags": [
           "ui"
         ]

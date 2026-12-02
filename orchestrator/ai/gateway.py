@@ -344,6 +344,7 @@ async def complete_with_tools(
     temperature: float = 0.2,
     purpose: str = "investigation",
     scan_id: UUID | None = None,
+    ao_vivo: Mapping[str, Any] | None = None,
 ) -> Any:
     """Uma volta do loop ReAct: devolve a MENSAGEM do modelo (com tool_calls, se houver).
 
@@ -351,19 +352,24 @@ async def complete_with_tools(
     é por isto que a investigação nunca teve tool use. Aqui o modelo pode pedir a
     execução de uma ferramenta; QUEM decide se ela roda é o executor
     (`orchestrator.ai.agentic.executor`), nunca o prompt.
+
+    Com `ao_vivo` e `scan_id`, a volta vem em streaming e o texto do modelo aparece no
+    "Modelo ao vivo" do scan enquanto ele decide o próximo passo; o
+    `stream_chunk_builder` remonta os `tool_calls` como no modo sem stream.
     """
     primary = model or settings.LLM_MODEL
     extra = _build_extra(None, None, primary)
     primary = _routable_model(primary, extra.get("api_base"))
     t0 = time.perf_counter()
-    r = await acompletion(
+    r = await _chamar(
         model=primary,
         messages=list(messages),
-        tools=tools,
-        tool_choice="auto",
         max_tokens=max_tokens,
         temperature=temperature,
-        **extra,
+        extra={**extra, "tools": tools, "tool_choice": "auto"},
+        purpose=purpose,
+        scan_id=scan_id,
+        ao_vivo=ao_vivo,
     )
     await _persist_ai_run(
         scan_id=scan_id,

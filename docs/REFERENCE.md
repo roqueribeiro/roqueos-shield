@@ -206,7 +206,8 @@ Permission `public` means no credential; `any` means any valid credential.
 | users | `GET`/`POST /users` | `users:manage` | List; create (`email`, `name`, `role` default `viewer`, optional `password`). The token is shown once |
 | users | `PATCH /users/{id}/role`, `POST /users/{id}/deactivate`, `POST /users/{id}/rotate-token`, `PUT /users/{id}/password` | `users:manage` | 409 `é o último admin ativo` (it is the last active admin) protects the last admin |
 | ui | `GET /ui/api/scans`, `GET /ui/api/scans/{id}`, `GET /ui/api/findings`, `GET /ui/api/ai-runs`, `GET /ui/api/ai-runs/stats` | `scans:read` | The aggregated reads the screen, the CLI and MCP use. The scan detail carries the coverage fields |
-| ui | `GET /ui/api/scans/{id}/ai-live` | `scans:read` | The AI triage as the model writes it: one entry per call with state, time to first token, reasoning and answer (scrubbed). Ephemeral, from Redis; `disponivel: false` when Redis does not answer |
+| ui | `GET /ui/api/scans/{id}/ai-live` | `scans:read` | The AI triage as the model writes it: one entry per call with state, time to first token, what was asked (`pedido`), reasoning, answer and, once reconciled, the result per finding (`resultado`), all scrubbed. Ephemeral, from Redis; `disponivel: false` when Redis does not answer |
+| ui | `GET /ui/api/findings/{id}/agent-live` | `scans:read` | The latest investigation of the finding, step by step: thought, command with phase and hypothesis, the leash's decision with scrubbed output, verdict. Ephemeral, from Redis; `investigacao: null` when the finding was not investigated in the last hours |
 | ui | `GET /ui/api/events[?scan_id=]` | `scans:read` | Server-Sent Events: live logs and phases. `?token=` is accepted only here and only with the `APP_TOKEN` |
 | mcp | `POST /mcp` | any | MCP over HTTP ([section 5](#5-mcp-server)). `GET /mcp` answers 405 |
 
