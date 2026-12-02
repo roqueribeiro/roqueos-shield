@@ -67,6 +67,61 @@ def chave(scan_id: UUID | str) -> str:
     return f"rs:ia_ao_vivo:{scan_id}"
 
 
+def chave_dos_resultados(scan_id: UUID | str) -> str:
+    return f"rs:ia_ao_vivo:{scan_id}:resultados"
+
+
+TETO_DO_PEDIDO = 16_000
+
+
+def pedido(sistema: str, usuario: str, achados: list[dict[str, Any]]) -> dict[str, Any]:
+    """O que foi ao modelo, para a tela mostrar antes da resposta chegar.
+
+    `achados` é a lista curta (id, título, ferramenta, severidade) que vira os chips do
+    lote. `sistema` e `usuario` são as mensagens inteiras, já redigidas pelo
+    `_finding_to_compact` e redigidas de novo aqui, porque esta é uma saída nova. O
+    COMEÇO é o que fica quando passa do teto: é onde está a instrução.
+    """
+
+    def _cabeca(texto: str) -> tuple[str, bool]:
+        if len(texto) <= TETO_DO_PEDIDO:
+            return texto, False
+        return texto[:TETO_DO_PEDIDO], True
+
+    sis, c1 = _cabeca(sistema)
+    usu, c2 = _cabeca(usuario)
+    return {
+        "sistema": scrub(sis),
+        "usuario": scrub(usu),
+        "cortado": c1 or c2,
+        "achados": [
+            {k: scrub(v) if isinstance(v, str) else v for k, v in a.items()} for a in achados
+        ],
+    }
+
+
+async def publicar_resultado(
+    scan_id: UUID | str,
+    rodada: str,
+    resultado: dict[str, Any],
+    *,
+    publicar: Callable[[str, str, dict[str, Any]], Awaitable[None]] | None = None,
+) -> None:
+    """O que a triagem fez com cada achado do lote: severidade antes e depois, falso
+    positivo. Vai ao lado das chamadas (a rodada pode ter primário e reserva) e o
+    `ler()` junta na chamada que respondeu. Nunca levanta."""
+    try:
+        if publicar is not None:
+            await publicar(str(scan_id), rodada, resultado)
+            return
+        r = _cliente()
+        k = chave_dos_resultados(scan_id)
+        await r.hset(k, rodada, json.dumps(resultado, ensure_ascii=False))
+        await r.expire(k, TTL_SEGUNDOS)
+    except Exception as e:  # noqa: BLE001
+        log.warning("ai.live_result_failed", scan_id=str(scan_id), error=str(e)[:200])
+
+
 async def _publicar_no_redis(scan_id: str, chamada_id: str, retrato: dict[str, Any]) -> None:
     r = _cliente()
     k = chave(scan_id)
@@ -93,9 +148,31 @@ async def ler(scan_id: UUID | str) -> dict[str, Any]:
         except (TypeError, ValueError):
             continue  # campo corrompido não derruba os outros
     chamadas.sort(key=lambda c: (c.get("iniciada_em") or "", c.get("id") or ""))
+    try:
+        resultados = await _cliente().hgetall(chave_dos_resultados(scan_id))
+    except Exception as e:  # noqa: BLE001
+        log.warning("ai.live_result_read_failed", scan_id=str(scan_id), error=str(e)[:200])
+        resultados = {}
+    juntar_resultados(chamadas, resultados)
     # `agora` é o relógio do servidor: a tela conta o "há quanto tempo" da chamada que
     # ainda espera o primeiro token sem depender do relógio de quem está olhando.
     return {"disponivel": True, "agora": _agora(), "chamadas": chamadas}
+
+
+def juntar_resultados(chamadas: list[dict[str, Any]], resultados: Mapping[Any, Any]) -> None:
+    """Põe cada resultado na chamada da rodada que respondeu (a última concluída; sem
+    nenhuma concluída, a última da rodada)."""
+    for rodada_bruta, bruto in resultados.items():
+        rodada = rodada_bruta.decode() if isinstance(rodada_bruta, bytes) else str(rodada_bruta)
+        try:
+            resultado = json.loads(bruto)
+        except (TypeError, ValueError):
+            continue  # campo corrompido não derruba os outros
+        da_rodada = [c for c in chamadas if c.get("rodada") == rodada]
+        if not da_rodada:
+            continue
+        concluidas = [c for c in da_rodada if c.get("estado") == "concluida"]
+        (concluidas or da_rodada)[-1]["resultado"] = resultado
 
 
 def separar_pensamento(texto: str) -> tuple[str, str]:

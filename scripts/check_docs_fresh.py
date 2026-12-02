@@ -157,8 +157,12 @@ def check_afirmacoes_vencidas() -> None:
         for doc, texto in docs.items():
             for linha_n, linha in enumerate(texto.splitlines(), 1):
                 baixa = linha.lower()
+                # Termo dentro de crase é nome de código, não afirmação: o estado
+                # `pendente` de um comando na coleira (ai/agente_ao_vivo.py) não diz
+                # que o agente está pendente. A prosa fora da crase continua julgada.
+                prosa = re.sub(r"`[^`]*`", "", baixa)
                 if "cai_expert" in baixa or "agentic" in baixa or "agente" in baixa:
-                    if any(t in baixa for t in termos):
+                    if any(t in prosa for t in termos):
                         falha("doc-vencida", f"{doc}:{linha_n} — {motivo}")
 
 

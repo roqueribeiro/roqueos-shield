@@ -56,3 +56,30 @@ def test_reprova_quando_a_frase_volta(monkeypatch) -> None:
     acusacoes = [f for f in mod.FALHAS if "limite-vencido" in f]
     assert acusacoes, "a frase vencida voltou e o gate não reprovou"
     assert any("ARCHITECTURE.md:2" in f for f in acusacoes)
+
+
+def _vencidas_com(monkeypatch, linha: str) -> list[str]:
+    mod = _carregar()
+    real = mod._ler
+
+    def falso(rel: str) -> str:
+        if rel == "docs/ARCHITECTURE.md":
+            return f"# Architecture\n{linha}\n"
+        return real(rel)
+
+    monkeypatch.setattr(mod, "_ler", falso)
+    mod.FALHAS.clear()
+    mod.check_afirmacoes_vencidas()
+    return [f for f in mod.FALHAS if "doc-vencida" in f]
+
+
+def test_estado_pendente_em_crase_nao_e_afirmacao(monkeypatch) -> None:
+    # O caso que nasceu com `ai/agente_ao_vivo.py`: o nome do estado entre crases.
+    linha = "Live (`agente_ao_vivo.py`): the leash decision is `pendente` or `executado`."
+    assert _vencidas_com(monkeypatch, linha) == []
+
+
+def test_agente_pendente_em_prosa_ainda_reprova(monkeypatch) -> None:
+    # Mutante: a afirmação vencida em prosa continua pega, mesmo com crase na linha.
+    linha = "The agent in `agentic/` is still a stub, pending the loop."
+    assert _vencidas_com(monkeypatch, linha), "a afirmação vencida passou pelo gate"
