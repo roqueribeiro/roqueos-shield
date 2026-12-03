@@ -200,6 +200,28 @@ async def test_falha_do_modelo_vira_estado_falhou_e_nao_some(
     assert docs.docs[-1]["estado"] == "concluida"
 
 
+async def test_parecer_vazio_do_fallback_nao_vira_200_vazio(
+    monkeypatch: pytest.MonkeyPatch, docs: _Docs
+) -> None:
+    # O caso real da produção: o loop agêntico caía (litellm 1.106+ importando
+    # mcp.types.CacheableResult, ausente no mcp 1.x da imagem) E o parecer narrativo
+    # voltava em branco. Isso NÃO pode sair como sucesso vazio — "não rodou" disfarçado
+    # de "rodou e não achou". Levanta, e o ao vivo termina em "falhou".
+    async def quebra(messages: Any, **kw: Any) -> None:
+        raise RuntimeError("litellm/mcp fora")
+
+    async def vazio(*a: Any, **kw: Any) -> str:
+        return "   "
+
+    monkeypatch.setattr("orchestrator.ai.gateway.complete_with_tools", quebra)
+    monkeypatch.setattr(cai_expert, "complete", vazio)
+    # Mutação: remover a guarda de parecer vazio em _investigate_fallback faz isto
+    # devolver um 200 com final_assessment em branco, e o pytest.raises quebra.
+    with pytest.raises(RuntimeError, match="sem parecer"):
+        await cai_expert.investigate_finding(_Finding(), dry_run=True, max_steps=3)
+    assert docs.docs[-1]["estado"] == "falhou"
+
+
 async def test_limite_de_voltas_e_dito(monkeypatch: pytest.MonkeyPatch, docs: _Docs) -> None:
     _turnos(
         monkeypatch,
