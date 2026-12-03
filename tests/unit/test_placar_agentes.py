@@ -141,3 +141,140 @@ def test_sem_chave_do_modelo_o_hermes_nem_comeca(monkeypatch: pytest.MonkeyPatch
     )
     with pytest.raises(placar.PlacarError):
         placar.rodar_hermes(args, "objetivo")
+
+
+# ------------------------------------------------------------------ benchmark (notas)
+
+_CATALOGO_PAYLOAD = {
+    "status": "success",
+    "data": [
+        {
+            "key": "scoreBoardChallenge",
+            "solved": True,
+            "name": "Score Board",
+            "difficulty": 1,
+            "category": "Miscellaneous",
+        },
+        {
+            "key": "loginAdminChallenge",
+            "solved": False,
+            "name": "Login Admin",
+            "difficulty": 2,
+            "category": "Injection",
+        },
+        {
+            "key": "rceChallenge",
+            "solved": True,
+            "name": "RCE",
+            "difficulty": 6,
+            "category": "Vulnerable Components",
+        },
+        {
+            "key": "domXssChallenge",
+            "solved": True,
+            "name": "DOM XSS",
+            "difficulty": 1,
+            "category": "XSS",
+        },
+    ],
+}
+
+
+def test_catalogo_le_dificuldade_e_categoria() -> None:
+    cat = placar.catalogo_desafios(_CATALOGO_PAYLOAD)
+    assert cat["rceChallenge"] == {
+        "nome": "RCE",
+        "dificuldade": 6,
+        "categoria": "Vulnerable Components",
+    }
+    assert len(cat) == 4
+
+
+def test_catalogo_dificuldade_ausente_vira_zero_sem_derrubar() -> None:
+    cat = placar.catalogo_desafios({"data": [{"key": "x", "solved": False, "name": "X"}]})
+    assert cat["x"]["dificuldade"] == 0
+    assert cat["x"]["categoria"] == "desconhecida"
+
+
+def test_catalogo_payload_torto_levanta() -> None:
+    with pytest.raises(placar.PlacarError):
+        placar.catalogo_desafios({"data": [{"key": "x"}]})
+
+
+def test_pontuar_soma_dificuldades_como_o_juice_shop() -> None:
+    cat = placar.catalogo_desafios(_CATALOGO_PAYLOAD)
+    p = placar.pontuar(["rceChallenge", "domXssChallenge", "scoreBoardChallenge"], cat)
+    assert p["resolvidos"] == 3
+    assert p["pontos"] == 6 + 1 + 1
+    assert p["por_dificuldade"] == {"6": 1, "1": 2}
+    assert p["por_categoria"] == {"Vulnerable Components": 1, "XSS": 1, "Miscellaneous": 1}
+    # ordenado do mais difícil para o mais fácil
+    assert [d["key"] for d in p["detalhe"]][0] == "rceChallenge"
+
+
+def test_pontuar_desafio_fora_do_catalogo_conta_com_zero() -> None:
+    p = placar.pontuar(["fantasma"], {})
+    assert p["resolvidos"] == 1
+    assert p["pontos"] == 0
+    assert p["por_dificuldade"] == {"0": 1}
+
+
+def test_eficiencia_nao_divide_por_zero() -> None:
+    r = placar.Rodada(
+        agente="atual",
+        rodou=True,
+        duracao_s=0.0,
+        tokens=0,
+        comandos=0,
+        pontuacao={"pontos": 5, "resolvidos": 3},
+    )
+    efic = placar._eficiencia(r)
+    assert efic["pontos_por_minuto"] is None
+    assert efic["pontos_por_mil_tokens"] is None
+    assert efic["pontos_por_comando"] is None
+
+
+def test_comparativo_mede_o_ganho_quando_os_dois_rodaram() -> None:
+    h = placar.Rodada(
+        agente="hermes",
+        rodou=True,
+        duracao_s=600,
+        tokens=50000,
+        comandos=40,
+        pontuacao={"pontos": 20, "resolvidos": 8},
+    )
+    a = placar.Rodada(
+        agente="atual",
+        rodou=True,
+        duracao_s=900,
+        tokens=0,
+        comandos=10,
+        pontuacao={"pontos": 8, "resolvidos": 4},
+    )
+    comp = placar.comparativo([h, a])
+    assert comp["comparavel"] is True
+    assert comp["pontos"] == {"hermes": 20, "atual": 8, "ganho": 12}
+    assert comp["resolvidos"]["ganho"] == 4
+    assert comp["ganho_relativo_pontos"] == 1.5
+    assert comp["eficiencia"]["atual"]["pontos_por_mil_tokens"] is None
+
+
+def test_comparativo_recusa_quando_um_agente_nao_rodou() -> None:
+    h = placar.Rodada(agente="hermes", rodou=True, pontuacao={"pontos": 5, "resolvidos": 2})
+    a = placar.Rodada(agente="atual", rodou=False, motivo="investigação recusada (403)")
+    comp = placar.comparativo([h, a])
+    assert comp["comparavel"] is False
+
+
+def test_tabela_mostra_coluna_de_pontos() -> None:
+    md = placar.tabela_markdown(
+        [
+            placar.Rodada(
+                agente="hermes", rodou=True, resolvidos=["a", "b"], pontuacao={"pontos": 7}
+            )
+        ],
+        total_desafios=100,
+    )
+    assert "Pontos (dificuldade)" in md
+    assert "| hermes | sim | 2 de 100 |" in md
+    assert "| 7 |" in md

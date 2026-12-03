@@ -78,6 +78,7 @@ class Rodada:
     comandos: int = 0
     relato: str = ""
     detalhes: dict[str, Any] = field(default_factory=dict)
+    pontuacao: dict[str, Any] = field(default_factory=dict)
 
 
 # --------------------------------------------------------------------------- placar
@@ -101,6 +102,116 @@ def resolvidos_do_placar(payload: Any) -> set[str]:
         if d["solved"]:
             nomes.add(str(d["key"]))
     return nomes
+
+
+_DIFICULDADE_ROTULO = {
+    0: "sem nota",
+    1: "trivial",
+    2: "fácil",
+    3: "média",
+    4: "difícil",
+    5: "muito difícil",
+    6: "insana",
+}
+
+
+def catalogo_desafios(payload: Any) -> dict[str, dict[str, Any]]:
+    """Mapa ``key -> {nome, dificuldade, categoria}`` a partir de ``/api/Challenges/``.
+
+    Reaproveita a validação de forma de :func:`resolvidos_do_placar`: payload torto
+    levanta ``PlacarError``. Dificuldade ou categoria ausentes num desafio não derrubam
+    a leitura (viram ``0`` e ``"desconhecida"``), porque a falta da nota de um desafio
+    não apaga o desafio — ele existe e, se resolvido, conta.
+    """
+    resolvidos_do_placar(payload)  # valida a forma; levanta PlacarError se torto
+    catalogo: dict[str, dict[str, Any]] = {}
+    for d in payload["data"]:
+        key = str(d["key"])
+        try:
+            dif = int(d.get("difficulty") or 0)
+        except (TypeError, ValueError):
+            dif = 0
+        catalogo[key] = {
+            "nome": str(d.get("name") or key),
+            "dificuldade": dif,
+            "categoria": str(d.get("category") or "desconhecida"),
+        }
+    return catalogo
+
+
+def pontuar(resolvidos: list[str], catalogo: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Nota de efetividade a partir dos desafios resolvidos e do catálogo.
+
+    A nota principal é a soma das dificuldades — como o próprio Juice Shop pontua:
+    resolver um desafio insano (6) vale mais que um trivial (1). Desafio fora do
+    catálogo (ou sem dificuldade) entra com ``0``, nunca derruba a contagem.
+    """
+    por_dificuldade: dict[str, int] = {}
+    por_categoria: dict[str, int] = {}
+    pontos = 0
+    detalhe: list[dict[str, Any]] = []
+    for key in resolvidos:
+        meta = catalogo.get(key, {"nome": key, "dificuldade": 0, "categoria": "desconhecida"})
+        dif = int(meta.get("dificuldade") or 0)
+        cat = str(meta.get("categoria") or "desconhecida")
+        pontos += dif
+        por_dificuldade[str(dif)] = por_dificuldade.get(str(dif), 0) + 1
+        por_categoria[cat] = por_categoria.get(cat, 0) + 1
+        detalhe.append(
+            {"key": key, "nome": str(meta.get("nome") or key), "dificuldade": dif, "categoria": cat}
+        )
+    return {
+        "resolvidos": len(resolvidos),
+        "pontos": pontos,
+        "por_dificuldade": por_dificuldade,
+        "por_categoria": por_categoria,
+        "detalhe": sorted(detalhe, key=lambda x: (-int(x["dificuldade"]), str(x["key"]))),
+    }
+
+
+def _eficiencia(r: Rodada) -> dict[str, float | None]:
+    """Métricas de qualidade: quanto de resultado por minuto, por mil tokens, por comando.
+
+    Denominador zero vira ``None`` (não medido), nunca ``0`` — o agente atual, por
+    exemplo, não reporta tokens, então ``pontos_por_mil_tokens`` fica ``None`` para ele.
+    """
+    pts = float(r.pontuacao.get("pontos", 0))
+    res = float(r.pontuacao.get("resolvidos", 0))
+    minutos = r.duracao_s / 60.0
+    mil_tokens = (r.tokens or 0) / 1000.0
+    return {
+        "pontos_por_minuto": round(pts / minutos, 2) if minutos > 0 else None,
+        "resolvidos_por_minuto": round(res / minutos, 3) if minutos > 0 else None,
+        "pontos_por_mil_tokens": round(pts / mil_tokens, 2) if mil_tokens > 0 else None,
+        "pontos_por_comando": round(pts / r.comandos, 2) if r.comandos > 0 else None,
+    }
+
+
+def comparativo(rodadas: list[Rodada]) -> dict[str, Any]:
+    """Ganho do Hermes sobre o agente atual, quando os dois foram medidos.
+
+    Se um dos dois não rodou, não há comparação honesta a fazer: devolve
+    ``comparavel: False`` com o motivo, em vez de inventar um ganho.
+    """
+    por_agente = {r.agente: r for r in rodadas}
+    h = por_agente.get("hermes")
+    a = por_agente.get("atual")
+    if not (h and a and h.rodou and a.rodou):
+        return {"comparavel": False, "motivo": "faltou um dos dois agentes medidos"}
+    h_pts = int(h.pontuacao.get("pontos", 0))
+    a_pts = int(a.pontuacao.get("pontos", 0))
+    h_res = int(h.pontuacao.get("resolvidos", 0))
+    a_res = int(a.pontuacao.get("resolvidos", 0))
+    return {
+        "comparavel": True,
+        "resolvidos": {"hermes": h_res, "atual": a_res, "ganho": h_res - a_res},
+        "pontos": {"hermes": h_pts, "atual": a_pts, "ganho": h_pts - a_pts},
+        "tempo_s": {"hermes": h.duracao_s, "atual": a.duracao_s},
+        "tokens": {"hermes": h.tokens, "atual": a.tokens},
+        "comandos": {"hermes": h.comandos, "atual": a.comandos},
+        "eficiencia": {"hermes": _eficiencia(h), "atual": _eficiencia(a)},
+        "ganho_relativo_pontos": (round((h_pts - a_pts) / a_pts, 3) if a_pts else None),
+    }
 
 
 def ler_placar(base_url: str, *, cliente: httpx.Client | None = None) -> set[str]:
@@ -323,16 +434,17 @@ def rodar_atual(args: argparse.Namespace, alvo: str) -> Rodada:
 def tabela_markdown(rodadas: list[Rodada], total_desafios: int | None = None) -> str:
     linhas = [
         "| Agente | Rodou | Desafios resolvidos (placar do Juice Shop) "
-        "| Comandos | Tokens | Tempo |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Comandos | Tokens | Tempo | Pontos (dificuldade) |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rodadas:
         res = str(len(r.resolvidos)) if r.rodou else "não medido"
         if r.rodou and total_desafios:
             res += f" de {total_desafios}"
+        pontos = str(r.pontuacao.get("pontos", "")) if r.rodou else "—"
         linhas.append(
             f"| {r.agente} | {'sim' if r.rodou else 'não: ' + r.motivo} | {res} | "
-            f"{r.comandos} | {r.tokens} | {r.duracao_s:.0f} s |"
+            f"{r.comandos} | {r.tokens} | {r.duracao_s:.0f} s | {pontos} |"
         )
     return "\n".join(linhas) + "\n"
 
@@ -358,14 +470,15 @@ def main(argv: list[str] | None = None) -> int:
     objetivo = OBJETIVO_PADRAO.format(alvo=args.alvo)
     rodadas: list[Rodada] = []
     total: int | None = None
+    catalogo: dict[str, dict[str, Any]] = {}
     for nome in [a.strip() for a in args.agentes.split(",") if a.strip()]:
         try:
             resetar_juice_shop(args.juice_container, args.juice_url)
             antes = ler_placar(args.juice_url)
             if total is None:
-                total = len(
-                    httpx.get(f"{args.juice_url}/api/Challenges/", timeout=20).json()["data"]
-                )
+                payload = httpx.get(f"{args.juice_url}/api/Challenges/", timeout=20).json()
+                catalogo = catalogo_desafios(payload)
+                total = len(catalogo)
             if nome == "hermes":
                 rodada = rodar_hermes(args, objetivo)
             elif nome == "atual":
@@ -374,11 +487,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise PlacarError(f"agente desconhecido: {nome}")
             if rodada.rodou:
                 rodada.resolvidos = sorted(ler_placar(args.juice_url) - antes)
+                rodada.pontuacao = pontuar(rodada.resolvidos, catalogo)
         except PlacarError as e:
             rodada = Rodada(agente=nome, rodou=False, motivo=str(e))
         rodadas.append(rodada)
         n = len(rodada.resolvidos)
-        print(f"[placar] {nome}: rodou={rodada.rodou} resolvidos={n} {rodada.motivo}")
+        pts = rodada.pontuacao.get("pontos", 0)
+        print(f"[placar] {nome}: rodou={rodada.rodou} resolvidos={n} pontos={pts} {rodada.motivo}")
 
     saida = Path(args.saida)
     saida.mkdir(parents=True, exist_ok=True)
@@ -388,6 +503,8 @@ def main(argv: list[str] | None = None) -> int:
         "alvo": args.alvo,
         "modelo": args.llm_model,
         "total_desafios": total,
+        "catalogo": catalogo,
+        "comparativo": comparativo(rodadas),
         "rodadas": [asdict(r) for r in rodadas],
     }
     (saida / f"placar-{carimbo}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=2))
