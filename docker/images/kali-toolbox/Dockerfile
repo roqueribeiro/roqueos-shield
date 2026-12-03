@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
-        curl wget jq git \
+        curl wget jq git xz-utils \
         nmap masscan \
         ffuf gobuster dirsearch \
         sqlmap nikto \
@@ -81,11 +81,39 @@ RUN set -eux; \
 # gvm-tools (cliente Greenbone GMP)
 RUN pip install --break-system-packages --ignore-installed --no-cache-dir gvm-tools python-gvm
 
+# Metasploit. Fora da imagem até 03/12/2026, pela regra do CLAUDE.md ("blast radius
+# alto, só com aprovação dedicada"). A aprovação veio do Roque nessa data, junto com a
+# decisão de pôr o Hermes como agente com poder de atacante dentro deste container: o
+# que segura o Metasploit agora é o perímetro do operador (egress só para o escopo),
+# não a ausência do binário. `msfconsole --version` prova que ele executa.
+RUN apt-get update && apt-get install -y --no-install-recommends metasploit-framework \
+    && rm -rf /var/lib/apt/lists/* \
+    && msfconsole --version
+
 WORKDIR /workspace
 
 # O agente ofensivo executa comando aqui: nunca como root (Issue #12). Ferramenta que
 # exige raw socket (masscan, nmap -sS) falha alto em vez de rodar privilegiada.
 RUN useradd --uid 1000 --create-home --shell /bin/bash agente && chown 1000:1000 /workspace
+
+# Hermes Agent (Nous Research, MIT), o agente do operador. Pinado por tag E por commit:
+# a tag se move, o commit não. O instalador oficial (`setup-hermes.sh`) baixa o Python
+# 3.14 e as dependências com hash conferido pelo `uv.lock` deles; o Python 3.13 do Kali
+# não serve (o projeto só suporta 3.14). Instala como o UID 1000, que é quem roda o
+# agente: `~/.hermes` e o lançador em `~/.local/bin` ficam com ele. Upgrade só por PR,
+# com o placar de efetividade (`scripts/placar_agentes.py`) rodando antes.
+ARG HERMES_VERSION=v0.23.6
+ARG HERMES_COMMIT=a6d60eda2aa6d0bf59189a79647ca8e35600a141
+RUN mkdir -p /opt/hermes && chown 1000:1000 /opt/hermes
+USER 1000
+ENV HOME=/home/agente
+RUN set -eux; \
+    git clone --branch "${HERMES_VERSION}" --depth 1 https://github.com/NousResearch/hermes-agent.git /opt/hermes; \
+    test "$(git -C /opt/hermes rev-parse HEAD)" = "${HERMES_COMMIT}"; \
+    cd /opt/hermes && ./setup-hermes.sh </dev/null; \
+    "$HOME/.local/bin/hermes" --version
+USER root
+RUN ln -s /home/agente/.local/bin/hermes /usr/local/bin/hermes && hermes --version
 
 # Pequena verificação de bins instalados (diagnóstico)
 RUN echo "Installed:" \
@@ -94,6 +122,8 @@ RUN echo "Installed:" \
     && (gitleaks version 2>&1 | head -1) \
     && (trufflehog --version 2>&1 | head -1) \
     && (dnstwist --help >/dev/null && echo dnstwist ok) \
-    && (trivy --version 2>&1 | head -1)
+    && (trivy --version 2>&1 | head -1) \
+    && (msfconsole --version 2>&1 | head -1) \
+    && (hermes --version 2>&1 | head -1)
 
 USER 1000

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-03
+
+### Added
+
+- **Hermes Agent e Metasploit no Kali (fase 0 do agente com poder de atacante).** O `kali-toolbox` traz o [Hermes Agent](https://github.com/NousResearch/hermes-agent) v0.23.6 (pinado também pelo commit `a6d60ed`, instalado pelo instalador oficial para o UID 1000, com o Python 3.14 que ele exige) e o `metasploit-framework`, que tinha ficado de fora da v1 até a aprovação dedicada de 03/12/2026. O build falha se `hermes --version` ou `msfconsole --version` não executar. Nada muda na rota de investigação ainda: o Hermes entra no caminho do usuário quando o perímetro de escopo do operador existir (fase 1).
+- **Placar de efetividade dos agentes** (`scripts/placar_agentes.py`). Roda o Hermes e o agente atual contra o Juice Shop do lab, com o mesmo objetivo e o mesmo teto de tempo, e conta os desafios que o placar do próprio Juice Shop marca como resolvidos; o relato do agente vai junto e não entra na conta. Placar ilegível, Juice Shop fora do ar, Hermes sem o envelope `result` ou investigação recusada saem como rodada não medida, com o motivo, e o script termina com código 3. A chave do modelo entra no container por `docker exec -e` e não aparece na linha de comando do host.
+
 ## [0.7.5] - 2026-12-02
 
 ### Added

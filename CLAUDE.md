@@ -50,7 +50,7 @@ Pré-requisitos NÃO-NEGOCIÁVEIS pra qualquer scan ativo em produção:
 4. `audit_log` é append-only via trigger Postgres — nunca usar UPDATE/DELETE
 5. Antes de rodar contra ativo real: autorização formal por escrito + janela acordada
 
-Ferramentas explicitamente **excluídas da v1 em prod** sem aprovação dedicada: Metasploit (blast radius alto), BugTraceAI (lock-in OpenRouter).
+Ferramentas explicitamente **excluídas da v1 em prod** sem aprovação dedicada: BugTraceAI (lock-in OpenRouter). O Metasploit teve a aprovação dedicada do Roque em 03/12/2026 e entra na imagem do operador (kali-toolbox), junto com o Hermes Agent: o que limita o alcance dele é o perímetro de escopo do operador, não a ausência do binário.
 
 ## Antes de fazer mudanças
 
