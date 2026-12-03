@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`docs/docs.json`, o manifesto do padrão de documentação da família.** Declara inglês como principal e pt-BR como par, os quinze documentos com o papel de cada um e `docs/assets/marca/` como `fora`; `roqueos-docs` sai `ok` e os hashes dos principais ficam em `docs/.docs-hash.json`.
+
 ## [0.7.5] - 2026-12-02
 
 ### Added
