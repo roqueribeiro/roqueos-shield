@@ -56,13 +56,22 @@ async def investigate_finding(
     dry_run: bool = True,
     max_steps: int = 10,
 ) -> dict[str, Any]:
-    """Investigação profunda. Tenta CAI framework; cai pro fallback se não disponível."""
+    """Investigação profunda.
+
+    Com o agente ligado (`AGENT_ENABLED`), o loop agêntico é o motor PEDIDO. Se ele
+    falhar — litellm fora do ar, dependência quebrada, provider recusando — isso NÃO
+    pode virar um fallback silencioso de um prompt só devolvido como sucesso. Era
+    exatamente esse o buraco: o loop estourava na primeira chamada com ferramenta
+    (litellm 1.106+ importando `mcp.types.CacheableResult`, ausente no mcp 1.x da
+    imagem), o `except` engolia tudo e devolvia 200 com `final_assessment` vazio e
+    zero comando — "não rodou" virava "rodou e não achou". A falha do motor pedido
+    sobe; o router `/investigate` a transforma em HTTP 500 (contrato do silêncio,
+    .claude/rules/60). O fallback sem ferramenta só vale com o agente DESLIGADO de
+    propósito.
+    """
 
     if _cai_framework_available():
-        try:
-            return await _investigate_with_cai(finding, extra_instructions, dry_run, max_steps)
-        except Exception as e:  # noqa: BLE001
-            log.warning("cai.framework_failed_fallback", error=str(e))
+        return await _investigate_with_cai(finding, extra_instructions, dry_run, max_steps)
 
     return await _investigate_fallback(finding, extra_instructions, dry_run)
 
