@@ -56,7 +56,19 @@ async def investigate_finding(
     dry_run: bool = True,
     max_steps: int = 10,
 ) -> dict[str, Any]:
-    """Investigação profunda. Tenta CAI framework; cai pro fallback se não disponível."""
+    """Investigação profunda.
+
+    Com o agente ligado, roda o loop agêntico. Se ele falhar — litellm fora do ar,
+    provider recusando, dependência quebrada — a tentativa é marcada como falha no
+    "ao vivo" e a investigação degrada para o parecer narrativo. O que NÃO pode
+    acontecer é o que acontecia: a primeira chamada com ferramenta estourava (litellm
+    1.106+ importando `mcp.types.CacheableResult`, ausente no mcp 1.x da imagem), o
+    `except` engolia tudo e o resultado saía 200 com `final_assessment` vazio e zero
+    comando — "não rodou" virando "rodou e não achou", na demo e na produção. O pin
+    `litellm<1.106` da imagem faz o loop voltar a rodar; e o parecer narrativo nunca
+    mais volta em branco (`_investigate_fallback` levanta se o modelo não escrever
+    nada, o `/investigate` vira 500). Contrato do silêncio (.claude/rules/60).
+    """
 
     if _cai_framework_available():
         try:
@@ -419,6 +431,13 @@ Investigue. Retorne JSON com:
     except BaseException as e:
         await vivo.falhar(e)
         raise
+    if not (text and text.strip()):
+        # Parecer em branco é o silêncio: "o modelo não respondeu" não pode sair como
+        # 200 vazio e passar por "investiguei e não achei nada". Marca a falha no ao
+        # vivo e levanta; o /investigate transforma em HTTP 500.
+        erro = RuntimeError("investigação sem parecer: o modelo devolveu resposta vazia")
+        await vivo.falhar(erro)
+        raise erro
     # Sem tool use não há tentativa a mostrar: o parecer inteiro vira o veredito.
     await vivo.concluir(confirmado=None, falso_positivo=None, avaliacao=text, proximos=None)
 

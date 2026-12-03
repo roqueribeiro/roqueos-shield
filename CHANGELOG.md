@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-03
+
+### Added
+
+- **Hermes Agent e Metasploit no Kali (fase 0 do agente com poder de atacante).** O `kali-toolbox` traz o [Hermes Agent](https://github.com/NousResearch/hermes-agent) v0.23.6 (pinado também pelo commit `a6d60ed`, instalado pelo instalador oficial para o UID 1000, com o Python 3.14 que ele exige) e o `metasploit-framework`, que tinha ficado de fora da v1 até a aprovação dedicada de 03/12/2026. O build falha se `hermes --version` ou `msfconsole --version` não executar. Nada muda na rota de investigação ainda: o Hermes entra no caminho do usuário quando o perímetro de escopo do operador existir (fase 1).
+- **Placar de efetividade dos agentes** (`scripts/placar_agentes.py`). Roda o Hermes e o agente atual contra o Juice Shop do lab, com o mesmo objetivo e o mesmo teto de tempo, e conta os desafios que o placar do próprio Juice Shop marca como resolvidos; o relato do agente vai junto e não entra na conta. Placar ilegível, Juice Shop fora do ar, Hermes sem o envelope `result` ou investigação recusada saem como rodada não medida, com o motivo, e o script termina com código 3. A chave do modelo entra no container por `docker exec -e` e não aparece na linha de comando do host.
+- **Benchmark com nota e comparativo no placar.** O placar agora lê também a dificuldade e a categoria de cada desafio do catálogo do Juice Shop e dá uma nota de efetividade por agente: a soma das dificuldades dos desafios resolvidos (como o próprio Juice Shop pontua, um insano vale mais que um trivial), a quebra por tier de dificuldade e por categoria, e métricas de qualidade (pontos por minuto, por mil tokens e por comando, com denominador zero virando "não medido"). O JSON ganha os blocos `catalogo`, `pontuacao` por rodada e `comparativo`, que mede o ganho do Hermes sobre o agente atual só quando os dois foram medidos. Desafio sem nota entra como `0` sem derrubar a contagem.
+
+### Fixed
+
+- **A investigação do agente ao vivo nunca rodava, e a falha saía como 200 vazio.** A partir da 1.106 o `litellm` importa `mcp.types.CacheableResult`, símbolo que só existe no `mcp` 2.x; a imagem está presa no `mcp` 1.x pelo semgrep, então com o `litellm` 1.108 a primeira chamada do loop agêntico com ferramenta estourava `APIConnectionError`. O `investigate_finding` engolia a exceção e caía num parecer sem ferramenta devolvido como sucesso (`final_assessment` vazio, zero comando): "não rodou" aparecia como "rodou e não achou", na demo e na produção. Dois consertos: a imagem pina `litellm<1.106` (compatível com o `mcp` 1.x), e o `investigate_finding` deixa a falha do motor pedido subir — o `/investigate` a transforma em HTTP 500 — em vez de mascarar com o fallback narrativo, que agora só vale com o agente desligado de propósito. É o contrato do silêncio (`.claude/rules/60`) no loop agêntico, com teste de mutação (`tests/unit/test_investigacao_nao_mente.py`). Some junto com o pin do `mcp` quando o semgrep subir para o `mcp` 2.x.
+
 ## [0.7.5] - 2026-12-02
 
 ### Added

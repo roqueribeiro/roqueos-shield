@@ -162,6 +162,15 @@ RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
     # scan roda igual (achado plantado achado, zero erro). Tirar quando o semgrep subir
     # o pin.
     && uv pip install --system --no-cache-dir "mcp==1.30.0" \
+    # litellm < 1.106: a partir da 1.106 o litellm importa `mcp.types.CacheableResult`
+    # (no handler de MCP), símbolo que só existe no mcp 2.x — e esta imagem está presa
+    # no mcp 1.x pelo semgrep (acima). Com litellm 1.108 + mcp 1.30 a PRIMEIRA chamada
+    # do loop agêntico com ferramenta estourava APIConnectionError, e a investigação
+    # caía num parecer vazio devolvido como 200 (o buraco que o cai_expert.py e o
+    # test_investigacao_nao_mente.py agora fecham). O `import litellm` sozinho não
+    # dispara o import, então o build e o CI passavam: só o loop ao vivo quebrava.
+    # Tirar junto com o pin do mcp quando o semgrep subir para mcp 2.x.
+    && uv pip install --system --no-cache-dir "litellm<1.106" \
     && rm /tmp/requirements.txt
 # checkov (IaC) sai do ambiente do app e vai para um venv proprio.
 #
