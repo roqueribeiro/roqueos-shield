@@ -104,6 +104,11 @@ RUN useradd --uid 1000 --create-home --shell /bin/bash agente && chown 1000:1000
 # com o placar de efetividade (`scripts/placar_agentes.py`) rodando antes.
 ARG HERMES_VERSION=v0.23.6
 ARG HERMES_COMMIT=a6d60eda2aa6d0bf59189a79647ca8e35600a141
+# O Node que o instalador do Hermes baixa precisa da libatomic.so.1; sem ela o
+# setup-hermes.sh tenta `sudo apt-get install libatomic1` como UID 1000, a senha é
+# pedida e o build falha com "pm install failed". Instala como root, antes.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /opt/hermes && chown 1000:1000 /opt/hermes
 USER 1000
 ENV HOME=/home/agente
@@ -125,5 +130,10 @@ RUN echo "Installed:" \
     && (trivy --version 2>&1 | head -1) \
     && (msfconsole --version 2>&1 | head -1) \
     && (hermes --version 2>&1 | head -1)
+
+# O diagnóstico acima roda como root com HOME=/home/agente: o msfconsole cria o
+# ~/.msf4 (bootsnap_cache e production.log) com dono root, e o agente (UID 1000) não
+# consegue escrever lá depois (EACCES). Devolve o diretório ao dono que roda o agente.
+RUN chown -R 1000:1000 /home/agente/.msf4
 
 USER 1000
