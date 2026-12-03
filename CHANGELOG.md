@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.7.6] - 2026-12-03
+## [0.7.7] - 2026-12-03
 
 ### Added
 
@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **A investigação do agente ao vivo nunca rodava, e a falha saía como 200 vazio.** A partir da 1.106 o `litellm` importa `mcp.types.CacheableResult`, símbolo que só existe no `mcp` 2.x; a imagem está presa no `mcp` 1.x pelo semgrep, então com o `litellm` 1.108 a primeira chamada do loop agêntico com ferramenta estourava `APIConnectionError`. O `investigate_finding` engolia a exceção e caía num parecer sem ferramenta devolvido como sucesso (`final_assessment` vazio, zero comando): "não rodou" aparecia como "rodou e não achou", na demo e na produção. Dois consertos: a imagem pina `litellm<1.106` (compatível com o `mcp` 1.x), e o `investigate_finding` deixa a falha do motor pedido subir — o `/investigate` a transforma em HTTP 500 — em vez de mascarar com o fallback narrativo, que agora só vale com o agente desligado de propósito. É o contrato do silêncio (`.claude/rules/60`) no loop agêntico, com teste de mutação (`tests/unit/test_investigacao_nao_mente.py`). Some junto com o pin do `mcp` quando o semgrep subir para o `mcp` 2.x.
+- **O build da imagem quebrava em qualquer máquina sem cache (CI incluído).** A etapa de regras do `orchestrator` instalava `semgrep>=1.100.0` sem teto e o `semgrep_ruleset.sh` usa `--validate` como gate de cada diretório de regras. A 1.188.0 (publicada em 02/12/2026) removeu o `--validate` do `semgrep-core`, e o build morria com `semgrep-core: unknown option '--validate'`. A imagem fica em `semgrep>=1.100.0,<1.188` até o script trocar o gate de validação.
+- **A investigação do agente ao vivo nunca rodava, e a falha saía como 200 vazio.** A partir da 1.106 o `litellm` importa `mcp.types.CacheableResult`, símbolo que só existe no `mcp` 2.x; a imagem está presa no `mcp` 1.x pelo semgrep, então com o `litellm` 1.108 a primeira chamada do loop agêntico com ferramenta estourava `APIConnectionError`. O `investigate_finding` engolia a exceção e caía num parecer sem ferramenta devolvido como sucesso (`final_assessment` vazio, zero comando): "não rodou" aparecia como "rodou e não achou", na demo e na produção. Dois consertos: a imagem pina `litellm<1.106` (compatível com o `mcp` 1.x), e o fallback narrativo deixou de poder devolver parecer vazio como sucesso — quando o modelo não escreve nada, `_investigate_fallback` levanta e o `/investigate` responde HTTP 500 em vez de 200 vazio. O fallback continua valendo como degradação honesta (agente desligado, ou motor agêntico indisponível com erro registrado em `cai.framework_failed_fallback`), mas não mascara mais o silêncio. É o contrato do silêncio (`.claude/rules/60`) no loop agêntico, com teste de mutação (`tests/unit/test_agente_ao_vivo.py`). O pin do `litellm` some junto com o pin do `mcp` quando o semgrep subir para o `mcp` 2.x.
 
 ## [0.7.5] - 2026-12-02
 

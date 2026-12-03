@@ -330,7 +330,7 @@ Dois comportamentos são decisão de segurança, não de interface. O stepper ac
 | Cabeçalhos HTTP | CSP na tela, `X-Frame-Options: DENY`, `nosniff`, `no-referrer` | `main.py` |
 | Limite de taxa | `RATE_LIMIT_PER_MINUTE` (20) por principal em `POST /scans`, `/exposure/scan`, `/investigate` | `api/ratelimit.py` |
 
-Antes de testar um ativo real: autorização por escrito e janela combinada. O Metasploit vai na imagem do Kali desde a 0.7.6, por aprovação dedicada do mantenedor: o que limita o alcance dele são os alvos que o operador alcança pela rede, não deixá-lo de fora. Ameaças, atores e fluxos de dado estão no [MODELO DE AMEAÇAS](MODELO-DE-AMEACAS.md); para relatar uma vulnerabilidade, [SECURITY](../../SECURITY.md).
+Antes de testar um ativo real: autorização por escrito e janela combinada. O Metasploit vai na imagem do Kali desde a 0.7.7, por aprovação dedicada do mantenedor: o que limita o alcance dele são os alvos que o operador alcança pela rede, não deixá-lo de fora. Ameaças, atores e fluxos de dado estão no [MODELO DE AMEAÇAS](MODELO-DE-AMEACAS.md); para relatar uma vulnerabilidade, [SECURITY](../../SECURITY.md).
 
 ## 14. Decisões de design
 

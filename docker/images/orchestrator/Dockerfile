@@ -56,7 +56,11 @@ RUN set -eux; \
 FROM python:3.13-slim AS rules
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir "semgrep>=1.100.0"
+# Teto no semgrep: a 1.188.0 (02/12/2026) removeu o `--validate` do semgrep-core, que o
+# semgrep_ruleset.sh usa como gate de cada diretório de regras, e o build morria com
+# "semgrep-core: unknown option '--validate'". Sem teto, qualquer build sem cache (CI
+# incluído) pegava a release nova e quebrava. Fica `<1.188` até o script trocar o gate.
+RUN pip install --no-cache-dir "semgrep>=1.100.0,<1.188"
 COPY scripts/semgrep_ruleset.sh /usr/local/bin/semgrep_ruleset.sh
 RUN sh /usr/local/bin/semgrep_ruleset.sh /opt/semgrep-rules
 

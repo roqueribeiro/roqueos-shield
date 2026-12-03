@@ -330,7 +330,7 @@ Two behaviours are security decisions, not UI choices. The stepper follows the p
 | HTTP headers | CSP on the UI, `X-Frame-Options: DENY`, `nosniff`, `no-referrer` | `main.py` |
 | Rate limit | `RATE_LIMIT_PER_MINUTE` (20) per principal on `POST /scans`, `/exposure/scan`, `/investigate` | `api/ratelimit.py` |
 
-Before testing a real asset: written authorization and an agreed window. Metasploit ships in the Kali toolbox since 0.7.6, by a dedicated approval of the maintainer: its reach is bounded by the targets the operator can route to, not by leaving it out. Threats, actors and data flows are in [THREAT-MODEL](THREAT-MODEL.md); to report a vulnerability, [SECURITY](../SECURITY.md).
+Before testing a real asset: written authorization and an agreed window. Metasploit ships in the Kali toolbox since 0.7.7, by a dedicated approval of the maintainer: its reach is bounded by the targets the operator can route to, not by leaving it out. Threats, actors and data flows are in [THREAT-MODEL](THREAT-MODEL.md); to report a vulnerability, [SECURITY](../SECURITY.md).
 
 ## 14. Design decisions
 

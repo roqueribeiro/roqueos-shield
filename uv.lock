@@ -799,7 +799,7 @@ wheels = [
 
 [[package]]
 name = "cai-orchestrator"
-version = "0.7.6"
+version = "0.7.7"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
@@ -887,8 +887,8 @@ requires-dist = [
     { name = "redis", specifier = ">=5.2.0" },
     { name = "rich", specifier = ">=13.9.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.5" },
-    { name = "semgrep", marker = "extra == 'dev'", specifier = ">=1.100.0" },
-    { name = "semgrep", marker = "extra == 'sast'", specifier = ">=1.100.0" },
+    { name = "semgrep", marker = "extra == 'dev'", specifier = ">=1.100.0,<1.188" },
+    { name = "semgrep", marker = "extra == 'sast'", specifier = ">=1.100.0,<1.188" },
     { name = "shodan", specifier = ">=1.31.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.36" },
     { name = "sqlmodel", specifier = ">=0.0.22" },
