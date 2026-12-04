@@ -254,6 +254,8 @@ OK: <n> diagramas em dia.
 
 `scripts/release-docker.sh` is not a gate you run before a pull request. It is the maintainers' release path: it builds and publishes `vX.Y.Z` and `vX.Y.Z-standalone` to Docker Hub, and refuses a missing or stale tag, a dirty tree, a version already on the Hub, a manifest without amd64 and arm64, and a Trivy CRITICAL or HIGH with a fix.
 
+On a Mac with Colima (`vmType: vz`, `rosetta: true`), run it as `BUILDER=colima scripts/release-docker.sh`. The default builder is a `docker-container` one, and it emulates amd64 with BuildKit's embedded QEMU, which crashes Go binaries: the image build dies at `gitleaks nao executa em amd64`. The `colima` builder runs amd64 through Rosetta instead, but Colima registers Rosetta in `binfmt_misc` with the flags `OCF`, without `P` (preserve argv0). Without it the kernel rewrites `argv[0]`, and `semgrep-core`, which picks its mode from `argv[0]`, fails with `unknown option '--validate'` in `semgrep_ruleset.sh`. With `BUILDER=colima` the script first runs `scripts/colima-rosetta-argv0.sh`, which registers Rosetta again with `POCF` only when the flag is missing (the registration lives in the VM kernel and is lost on every Colima restart), and then validates a rule with the Dockerfile's semgrep pin on `linux/amd64` before spending the build.
+
 ## 8. The CI
 
 `.github/workflows/ci.yml`, on push to `main` and on pull requests to `main`:

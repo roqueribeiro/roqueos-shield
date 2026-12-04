@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **O `release-docker.sh` não fechava num Mac com Colima.** O builder padrão (`docker-container`) emula amd64 com o QEMU embutido do BuildKit, que derruba binário Go (`gitleaks nao executa em amd64`). O script aceita `BUILDER` por variável de ambiente (default o de antes); com `BUILDER=colima` o amd64 roda pelo Rosetta. Como o Colima registra o Rosetta sem a flag `P` (preservar o argv0) e o `semgrep-core` escolhe o modo pelo `argv[0]`, o novo `scripts/colima-rosetta-argv0.sh` registra de novo com `POCF` (idempotente; o registro some a cada restart do Colima) e o release valida uma regra com o semgrep amd64 antes do build. Foi assim que a v0.7.7 saiu.
+
 ## [0.7.7] - 2026-12-03
 
 ### Added

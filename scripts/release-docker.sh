@@ -20,10 +20,19 @@
 # com --latest, para quem sobe o compose de dev à mão.
 #
 # Uso: scripts/release-docker.sh [--latest]
+#      BUILDER=colima scripts/release-docker.sh [--latest]   (Mac com Colima; ver abaixo)
+#
+# BUILDER escolhe o builder do buildx. O default cria um builder docker-container, que
+# emula amd64 com o QEMU embutido do buildkit, e esse QEMU derruba binário Go (o
+# `gitleaks --version` do Dockerfile morre com crash do runtime). Num Mac com Colima
+# (vmType vz, rosetta: true), use BUILDER=colima: o driver docker do Colima roda amd64
+# pelo Rosetta. O Rosetta precisa estar registrado no binfmt com a flag P (preserve
+# argv0): sem ela o argv[0] muda e o semgrep-core, que escolhe o modo pelo argv[0], morre
+# com "unknown option '--validate'". O script confere a flag e diz como registrar.
 set -euo pipefail
 
 IMAGE="roqueribeiro1988/roqueos-shield"
-BUILDER="roqueos-shield-builder"
+BUILDER="${BUILDER:-roqueos-shield-builder}"
 MOVER_LATEST=0
 for arg in "$@"; do
   case "$arg" in
@@ -61,7 +70,22 @@ for t in "${TAG}" "${TAG}-standalone"; do
   fi
 done
 
-echo "==> builder buildx"
+echo "==> builder buildx (${BUILDER})"
+# Rosetta sem a flag P quebra o semgrep amd64 no meio do build (e o registro some a cada
+# restart do Colima): registra antes, e prova com o próprio semgrep amd64 antes de gastar
+# vinte minutos de build. A versão é a do teto do Dockerfile.
+if [ "${BUILDER}" = "colima" ]; then
+  scripts/colima-rosetta-argv0.sh
+  SEMGREP_PRE=$(sed -n 's/.*pip install --no-cache-dir "\(semgrep[^"]*\)".*/\1/p' docker/images/orchestrator/Dockerfile)
+  echo "    pré-checagem: '${SEMGREP_PRE}' --validate em linux/amd64"
+  if ! docker run --rm --platform linux/amd64 python:3.13-slim sh -c "
+      pip install -q --root-user-action=ignore --disable-pip-version-check '${SEMGREP_PRE}' >/dev/null &&
+      mkdir -p /r && printf 'rules:\n- id: t\n  pattern: eval(...)\n  message: t\n  languages: [python]\n  severity: WARNING\n' > /r/t.yml &&
+      semgrep --validate --config /r --metrics off --disable-version-check"; then
+    echo "ERRO: o semgrep amd64 não valida regra pelo Rosetta; o build quebraria no semgrep_ruleset.sh." >&2
+    exit 1
+  fi
+fi
 docker buildx inspect "${BUILDER}" >/dev/null 2>&1 ||
   docker buildx create --name "${BUILDER}" --driver docker-container
 docker buildx inspect --bootstrap "${BUILDER}" >/dev/null
