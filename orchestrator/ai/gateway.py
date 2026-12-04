@@ -150,11 +150,10 @@ async def complete(
             error=str(e)[:500],
         )
 
+        fallback_extra: dict[str, Any] = {}
+        if fallback:
+            fallback, fallback_extra = _fallback_route(response_format, primary_api_base, fallback)
         if fallback and fallback != primary:
-            # Fallback NÃO usa o api_base local — vai pro provider cloud. Passar ""
-            # (não None) força isso: _build_extra com None reaplicaria o
-            # settings.LLM_API_BASE, fazendo o fallback rebater no endpoint local.
-            fallback_extra = _build_extra(response_format, "", fallback)
             # SEC-03: se o primário era LOCAL e o fallback é cloud, mandar os
             # findings pro provider externo fura a soberania de dados. Só cruza
             # essa fronteira com ALLOW_CLOUD_FALLBACK=true, e sempre logando.
@@ -301,6 +300,34 @@ def _routable_model(model: str, api_base: str | None) -> str:
         return model
     except (BadRequestError, ValueError):
         return f"openai/{model}"
+
+
+def _fallback_route(
+    response_format: dict[str, Any] | None,
+    primary_api_base: str | None,
+    fallback: str,
+) -> tuple[str, dict[str, Any]]:
+    """Para onde vai o fallback: o mesmo endpoint local do primário, ou a nuvem.
+
+    Fallback com provedor que o litellm reconhece (`anthropic/...`, `openai/gpt-...`)
+    vai para a nuvem sem o `api_base` local. Passar "" (não None) força isso:
+    `_build_extra` com None reaplicaria o `settings.LLM_API_BASE`.
+
+    Fallback com nome cru (`qwen3.6-35b-200k`) é outro modelo do MESMO servidor
+    OpenAI-compat do primário (LM Studio, vLLM, DGX). Antes ele ia sem `api_base`
+    e sem prefixo, o litellm recusava com "LLM Provider NOT provided" e o fallback
+    nunca funcionava, calado até o dia em que o primário caísse (medido no
+    servidor2 em 04/12/2026, fallback `no2-qwen3.6-35b-200k`). Agora ele herda o
+    endpoint do primário e vira `openai/<nome>`. Continua local: não cruza a
+    soberania de dados.
+    """
+    if primary_api_base:
+        try:
+            litellm.get_llm_provider(fallback)
+        except (BadRequestError, ValueError):
+            extra = _build_extra(response_format, primary_api_base, fallback)
+            return _routable_model(fallback, primary_api_base), extra
+    return fallback, _build_extra(response_format, "", fallback)
 
 
 def _build_extra(

@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-04
+
 ### Fixed
 
+- **O fallback de IA com modelo local nunca funcionava, e ninguém via.** Com o primário num servidor OpenAI-compat (LM Studio, vLLM, DGX) e o `LLM_FALLBACK_MODEL` com nome cru (`no2-qwen3.6-35b-200k`, como no RoqueOS apontando para o DGX), o gateway mandava o fallback sem `api_base` e sem prefixo de provedor: o litellm recusava com "LLM Provider NOT provided", ou o fallback era barrado como se fosse nuvem pelo `ALLOW_CLOUD_FALLBACK=false`. O defeito ficava escondido enquanto o primário respondia e aparecia justo no dia em que ele caísse. Agora o fallback sem provedor reconhecido herda o endpoint e a chave do primário e vai como `openai/<nome>`, sem cruzar a soberania de dados; fallback com provedor de nuvem segue a regra de antes. Teste de mutação em `tests/unit/test_gateway_sovereignty.py`.
 - **O `release-docker.sh` não fechava num Mac com Colima.** O builder padrão (`docker-container`) emula amd64 com o QEMU embutido do BuildKit, que derruba binário Go (`gitleaks nao executa em amd64`). O script aceita `BUILDER` por variável de ambiente (default o de antes); com `BUILDER=colima` o amd64 roda pelo Rosetta. Como o Colima registra o Rosetta sem a flag `P` (preservar o argv0) e o `semgrep-core` escolhe o modo pelo `argv[0]`, o novo `scripts/colima-rosetta-argv0.sh` registra de novo com `POCF` (idempotente; o registro some a cada restart do Colima) e o release valida uma regra com o semgrep amd64 antes do build. Foi assim que a v0.7.7 saiu.
 
 ## [0.7.7] - 2026-12-03
