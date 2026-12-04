@@ -33,6 +33,12 @@ classifiers = [
 dependencies = [
     # web framework + server
     "fastapi>=0.115.0",
+    # Teto: a fastapi (0.162 em diante) chama opentelemetry._logs.get_logger com
+    # versão posicional, e o opentelemetry-api 1.46 passou a aceitar só o nome
+    # posicional: toda requisição estourava TypeError (CI de 04/12/2026, job da tela
+    # standalone, que instala sem lock). O lock está na 1.45.2. Revisar quando um
+    # dos dois corrigir.
+    "opentelemetry-api<1.46",
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.9.0",
     "pydantic-settings>=2.6.0",

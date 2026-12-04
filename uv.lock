@@ -814,6 +814,8 @@ dependencies = [
     { name = "itsdangerous" },
     { name = "jinja2" },
     { name = "litellm" },
+    { name = "opentelemetry-api", version = "1.37.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
+    { name = "opentelemetry-api", version = "1.45.2", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-16-cai-orchestrator-tracing'" },
     { name = "passlib", extra = ["bcrypt"] },
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -874,6 +876,7 @@ requires-dist = [
     { name = "litellm", specifier = ">=1.84.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = "==2.4.1" },
     { name = "openinference-instrumentation-litellm", marker = "extra == 'tracing'", specifier = ">=0.1.0" },
+    { name = "opentelemetry-api", specifier = "<1.46" },
     { name = "passlib", extras = ["bcrypt"], specifier = ">=1.7.4" },
     { name = "pydantic", specifier = ">=2.9.0" },
     { name = "pydantic-settings", specifier = ">=2.6.0" },
@@ -3405,8 +3408,8 @@ resolution-markers = [
     "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
 ]
 dependencies = [
-    { name = "importlib-metadata", version = "8.7.1", source = { registry = "https://pypi.org/simple" } },
-    { name = "typing-extensions" },
+    { name = "importlib-metadata", version = "8.7.1", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
+    { name = "typing-extensions", marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/63/04/05040d7ce33a907a2a02257e601992f0cdf11c73b33f13c4492bf6c3d6d5/opentelemetry_api-1.37.0.tar.gz", hash = "sha256:540735b120355bd5112738ea53621f8d5edb35ebcd6fe21ada3ab1c61d1cd9a7", size = 64923, upload-time = "2025-09-11T10:29:01.662Z" }
 wheels = [
