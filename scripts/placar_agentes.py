@@ -44,6 +44,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -70,6 +71,7 @@ class PlacarError(RuntimeError):
 @dataclass
 class Rodada:
     agente: str
+    indice: int = 0
     rodou: bool = False
     motivo: str = ""
     resolvidos: list[str] = field(default_factory=list)
@@ -187,13 +189,68 @@ def _eficiencia(r: Rodada) -> dict[str, float | None]:
     }
 
 
+def _media(xs: Sequence[float]) -> float | None:
+    """Média, ou ``None`` quando não há nada medido — nunca ``0``, que mentiria."""
+    return round(sum(xs) / len(xs), 2) if xs else None
+
+
+def agregar(rodadas: list[Rodada]) -> dict[str, Any]:
+    """Resumo por agente ao longo das rodadas: média, melhor, e a união dos desafios.
+
+    Uma rodada que não pôde ser medida NÃO entra como zero: conta em
+    ``rodadas_pedidas`` mas fica fora das médias, que são sobre ``rodadas_medidas``.
+    ``por_dificuldade_total`` soma, ao longo das rodadas, quantas vezes cada nível de
+    dificuldade foi resolvido — é o que mostra se o agente alcança desafios acima do 1.
+    """
+    por_agente: dict[str, list[Rodada]] = {}
+    for r in rodadas:
+        por_agente.setdefault(r.agente, []).append(r)
+    out: dict[str, Any] = {}
+    for agente, rs in por_agente.items():
+        medidas = [r for r in rs if r.rodou]
+        pts = [int(r.pontuacao.get("pontos", 0)) for r in medidas]
+        res = [len(r.resolvidos) for r in medidas]
+        uniao = sorted({k for r in medidas for k in r.resolvidos})
+        dif_total: dict[str, int] = {}
+        cat_total: dict[str, int] = {}
+        for r in medidas:
+            for d, c in r.pontuacao.get("por_dificuldade", {}).items():
+                dif_total[d] = dif_total.get(d, 0) + int(c)
+            for cat, c in r.pontuacao.get("por_categoria", {}).items():
+                cat_total[cat] = cat_total.get(cat, 0) + int(c)
+        out[agente] = {
+            "rodadas_pedidas": len(rs),
+            "rodadas_medidas": len(medidas),
+            "pontos": {"media": _media(pts), "melhor": max(pts) if pts else None, "lista": pts},
+            "resolvidos": {"media": _media(res), "melhor": max(res) if res else None, "lista": res},
+            "uniao_resolvidos": uniao,
+            "por_dificuldade_total": dif_total,
+            "por_categoria_total": cat_total,
+            "tempo_medio_s": _media([r.duracao_s for r in medidas]),
+            "comandos_medio": _media([float(r.comandos) for r in medidas]),
+            "tokens_medio": _media([float(r.tokens) for r in medidas]),
+        }
+    return out
+
+
 def comparativo(rodadas: list[Rodada]) -> dict[str, Any]:
     """Ganho do Hermes sobre o agente atual, quando os dois foram medidos.
 
     Se um dos dois não rodou, não há comparação honesta a fazer: devolve
     ``comparavel: False`` com o motivo, em vez de inventar um ganho.
     """
-    por_agente = {r.agente: r for r in rodadas}
+    # Com mais de uma rodada por agente, compara a melhor rodada medida de cada um
+    # (maior pontuação). Com uma rodada por agente é exatamente a rodada dele.
+    por_agente: dict[str, Rodada] = {}
+    for r in rodadas:
+        melhor = por_agente.get(r.agente)
+        if melhor is None:
+            por_agente[r.agente] = r
+        elif r.rodou and (
+            not melhor.rodou
+            or int(r.pontuacao.get("pontos", 0)) > int(melhor.pontuacao.get("pontos", 0))
+        ):
+            por_agente[r.agente] = r
     h = por_agente.get("hermes")
     a = por_agente.get("atual")
     if not (h and a and h.rodou and a.rodou):
@@ -391,7 +448,9 @@ def rodar_hermes(args: argparse.Namespace, objetivo: str) -> Rodada:
 _SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 
-def _preparar_scan(c: httpx.Client, api: str, alvo: str, teto_s: int) -> tuple[str, list[dict]]:
+def _preparar_scan(
+    c: httpx.Client, api: str, alvo: str, teto_s: int
+) -> tuple[str, list[dict[str, Any]]]:
     """Fase de preparação do agente atual: alvo + scan ``full`` até ``done``.
 
     NÃO entra no relógio da rodada — é o equivalente ao reconhecimento que o Hermes faz
@@ -526,6 +585,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--investigacoes", type=int, default=5)
     p.add_argument("--max-turns", type=int, default=150)
     p.add_argument(
+        "--rodadas",
+        type=int,
+        default=1,
+        help="quantas vezes repetir cada agente, EM SEQUÊNCIA (nunca em paralelo). "
+        "Mais rodadas dão uma distribuição em vez de um único número.",
+    )
+    p.add_argument(
+        "--cooldown-s",
+        type=int,
+        default=0,
+        help="pausa entre execuções consecutivas, para a fila do backend de inferência "
+        "drenar e não saturar (o que já travou a IA de produção). Protege a DGX.",
+    )
+    p.add_argument(
         "--tempo-max",
         type=int,
         default=3600,
@@ -549,29 +622,41 @@ def main(argv: list[str] | None = None) -> int:
     rodadas: list[Rodada] = []
     total: int | None = None
     catalogo: dict[str, dict[str, Any]] = {}
-    for nome in [a.strip() for a in args.agentes.split(",") if a.strip()]:
-        try:
-            resetar_juice_shop(args.juice_container, args.juice_url)
-            antes = ler_placar(args.juice_url)
-            if total is None:
-                payload = httpx.get(f"{args.juice_url}/api/Challenges/", timeout=20).json()
-                catalogo = catalogo_desafios(payload)
-                total = len(catalogo)
-            if nome == "hermes":
-                rodada = rodar_hermes(args, objetivo)
-            elif nome == "atual":
-                rodada = rodar_atual(args, args.alvo)
-            else:
-                raise PlacarError(f"agente desconhecido: {nome}")
-            if rodada.rodou:
-                rodada.resolvidos = sorted(ler_placar(args.juice_url) - antes)
-                rodada.pontuacao = pontuar(rodada.resolvidos, catalogo)
-        except PlacarError as e:
-            rodada = Rodada(agente=nome, rodou=False, motivo=str(e))
-        rodadas.append(rodada)
-        n = len(rodada.resolvidos)
-        pts = rodada.pontuacao.get("pontos", 0)
-        print(f"[placar] {nome}: rodou={rodada.rodou} resolvidos={n} pontos={pts} {rodada.motivo}")
+    agentes = [a.strip() for a in args.agentes.split(",") if a.strip()]
+    primeiro = True
+    for i in range(max(1, args.rodadas)):
+        for nome in agentes:
+            # Pausa entre toda execução (menos a 1ª) para a fila do backend drenar.
+            if not primeiro and args.cooldown_s > 0:
+                print(f"[placar] cooldown {args.cooldown_s}s antes de {nome} (drenar o backend)")
+                time.sleep(args.cooldown_s)
+            primeiro = False
+            try:
+                resetar_juice_shop(args.juice_container, args.juice_url)
+                antes = ler_placar(args.juice_url)
+                if total is None:
+                    payload = httpx.get(f"{args.juice_url}/api/Challenges/", timeout=20).json()
+                    catalogo = catalogo_desafios(payload)
+                    total = len(catalogo)
+                if nome == "hermes":
+                    rodada = rodar_hermes(args, objetivo)
+                elif nome == "atual":
+                    rodada = rodar_atual(args, args.alvo)
+                else:
+                    raise PlacarError(f"agente desconhecido: {nome}")
+                if rodada.rodou:
+                    rodada.resolvidos = sorted(ler_placar(args.juice_url) - antes)
+                    rodada.pontuacao = pontuar(rodada.resolvidos, catalogo)
+            except PlacarError as e:
+                rodada = Rodada(agente=nome, rodou=False, motivo=str(e))
+            rodada.indice = i
+            rodadas.append(rodada)
+            n = len(rodada.resolvidos)
+            pts = rodada.pontuacao.get("pontos", 0)
+            print(
+                f"[placar] rodada {i} {nome}: rodou={rodada.rodou} "
+                f"resolvidos={n} pontos={pts} {rodada.motivo}"
+            )
 
     saida = Path(args.saida)
     saida.mkdir(parents=True, exist_ok=True)
@@ -583,7 +668,10 @@ def main(argv: list[str] | None = None) -> int:
         "total_desafios": total,
         "catalogo": catalogo,
         "comparativo": comparativo(rodadas),
+        "agregado": agregar(rodadas),
         "metodologia": {
+            "rodadas_por_agente": max(1, args.rodadas),
+            "cooldown_s": args.cooldown_s,
             "relogio": (
                 "Cada agente é medido só no seu loop: o Hermes no ataque; o atual no loop "
                 "de investigação, com o scan e a triagem preparados fora do relógio "
