@@ -325,6 +325,23 @@ def comando_hermes(
     ]
 
 
+def _matar_hermes_orfaos(container: str) -> None:
+    """No corte por tempo o ``docker exec`` morre no host, mas o ``hermes`` (e o gateway
+    que ele sobe) seguem rodando DENTRO do container e continuam chamando o modelo — isso
+    martela a Spark depois que a rodada já acabou. Mata esses órfãos, best-effort: o corte
+    por tempo já é a falha medida, então aqui o silêncio é o certo."""
+    try:
+        subprocess.run(
+            ["docker", "exec", container, "pkill", "-f", "hermes"],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (subprocess.SubprocessError, OSError):
+        # silencio-ok: limpeza best-effort de processo órfão; o corte já foi registrado
+        pass
+
+
 def rodar_hermes(args: argparse.Namespace, objetivo: str) -> Rodada:
     rodada = Rodada(agente="hermes")
     if not os.environ.get(args.llm_key_env):
@@ -348,6 +365,9 @@ def rodar_hermes(args: argparse.Namespace, objetivo: str) -> Rodada:
         linhas = saida.splitlines()
         rc = -1
         erro = f"tempo máximo de {args.tempo_max}s atingido"
+        # O docker exec morreu no host; o hermes dentro do container, não. Sem isto ele
+        # segue chamando o modelo depois do corte (foi o que ajudou a saturar a Spark).
+        _matar_hermes_orfaos(args.kali_container)
     rodada.duracao_s = round(time.monotonic() - inicio, 1)
     resumo = ler_stream_json(linhas)
     rodada.tokens = int(resumo.get("tokens") or 0)
