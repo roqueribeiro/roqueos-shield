@@ -371,40 +371,75 @@ def rodar_hermes(args: argparse.Namespace, objetivo: str) -> Rodada:
 _SEV = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
 
+def _preparar_scan(c: httpx.Client, api: str, alvo: str, teto_s: int) -> tuple[str, list[dict]]:
+    """Fase de preparação do agente atual: alvo + scan ``full`` até ``done``.
+
+    NÃO entra no relógio da rodada — é o equivalente ao reconhecimento que o Hermes faz
+    dentro do seu próprio loop de ataque. O teto ``teto_s`` é só um limite de sanidade para
+    não pendurar; estourá-lo é ``PlacarError`` (scan que não terminou não é scan vazio).
+    """
+    r = c.post(f"{api}/targets", json={"asset_type": "url", "value": alvo, "label": "placar"})
+    if r.status_code not in (200, 201):
+        raise PlacarError(f"POST /targets respondeu {r.status_code}: {r.text[:300]}")
+    alvo_id = r.json()["id"]
+    r = c.post(
+        f"{api}/scans",
+        json={"target_id": alvo_id, "profile": "full", "authorization_ref": "placar-lab"},
+    )
+    if r.status_code not in (200, 201, 202):
+        raise PlacarError(f"POST /scans respondeu {r.status_code}: {r.text[:300]}")
+    scan_id = r.json()["id"]
+    limite = time.monotonic() + teto_s
+    estado = ""
+    while time.monotonic() < limite:
+        estado = str(c.get(f"{api}/scans/{scan_id}").json().get("state", "")).lower()
+        if estado in {"done", "failed", "canceled"}:
+            break
+        time.sleep(10)
+    if estado != "done":
+        raise PlacarError(f"scan {scan_id} terminou em '{estado or 'tempo esgotado'}'")
+    achados = c.get(f"{api}/findings", params={"scan_id": scan_id, "limit": 500}).json()
+    achados.sort(key=lambda f: _SEV.get(str(f.get("severity", "info")).lower(), 9))
+    return scan_id, achados
+
+
 def rodar_atual(args: argparse.Namespace, alvo: str) -> Rodada:
+    """Mede o agente atual de forma justa: só o LOOP de investigação entra no relógio.
+
+    A 1ª rodada (03/12) punha o scan + a triagem serial dos ~180 achados (~3000 s) dentro
+    do mesmo teto que o Hermes gasta só atacando, e o ``/investigate`` nunca chegava a
+    rodar. Aqui o scan é preparado FORA do relógio (com teto próprio ``--scan-prep-max``),
+    e o cronômetro só começa no loop de investigação, limitado por ``--tempo-max`` —
+    espelhando como o Hermes é medido no ataque. ``--reusar-scan`` pula a preparação e
+    investiga um scan já pronto.
+    """
     rodada = Rodada(agente="atual")
     token = os.environ.get(args.api_token_env, "")
     if not token:
         raise PlacarError(f"variável {args.api_token_env} vazia: sem token para a API")
     api = args.api_url.rstrip("/")
     h = {"X-API-Token": token}
-    inicio = time.monotonic()
     with httpx.Client(timeout=60, headers=h) as c:
-        r = c.post(f"{api}/targets", json={"asset_type": "url", "value": alvo, "label": "placar"})
-        if r.status_code not in (200, 201):
-            raise PlacarError(f"POST /targets respondeu {r.status_code}: {r.text[:300]}")
-        alvo_id = r.json()["id"]
-        r = c.post(
-            f"{api}/scans",
-            json={"target_id": alvo_id, "profile": "full", "authorization_ref": "placar-lab"},
-        )
-        if r.status_code not in (200, 201, 202):
-            raise PlacarError(f"POST /scans respondeu {r.status_code}: {r.text[:300]}")
-        scan_id = r.json()["id"]
-        limite = time.monotonic() + args.tempo_max
-        estado = ""
-        while time.monotonic() < limite:
+        prep_inicio = time.monotonic()
+        if args.reusar_scan:
+            scan_id = args.reusar_scan
             estado = str(c.get(f"{api}/scans/{scan_id}").json().get("state", "")).lower()
-            if estado in {"done", "failed", "canceled"}:
-                break
-            time.sleep(10)
-        if estado != "done":
-            raise PlacarError(f"scan {scan_id} terminou em '{estado or 'tempo esgotado'}'")
-        achados = c.get(f"{api}/findings", params={"scan_id": scan_id, "limit": 500}).json()
-        achados.sort(key=lambda f: _SEV.get(str(f.get("severity", "info")).lower(), 9))
+            if estado != "done":
+                raise PlacarError(f"scan reusado {scan_id} não está 'done' (está '{estado}')")
+            achados = c.get(f"{api}/findings", params={"scan_id": scan_id, "limit": 500}).json()
+            achados.sort(key=lambda f: _SEV.get(str(f.get("severity", "info")).lower(), 9))
+        else:
+            scan_id, achados = _preparar_scan(c, api, alvo, args.scan_prep_max)
+        prep_s = round(time.monotonic() - prep_inicio, 1)
+
+        # A partir daqui é só o loop de investigação — este é o relógio da rodada.
+        inicio = time.monotonic()
+        limite = inicio + args.tempo_max
         investigados = 0
         relatos: list[str] = []
         for f in achados[: args.investigacoes]:
+            if time.monotonic() >= limite:
+                break
             r = c.post(
                 f"{api}/investigate/{f['id']}",
                 json={"dry_run": False, "max_steps": 12},
@@ -424,7 +459,14 @@ def rodar_atual(args: argparse.Namespace, alvo: str) -> Rodada:
     rodada.duracao_s = round(time.monotonic() - inicio, 1)
     rodada.rodou = True
     rodada.relato = "\n\n".join(relatos)[:20000]
-    rodada.detalhes = {"scan_id": scan_id, "achados": len(achados), "investigados": investigados}
+    rodada.detalhes = {
+        "scan_id": scan_id,
+        "achados": len(achados),
+        "investigados": investigados,
+        "scan_prep_s": prep_s,
+        "scan_reusado": bool(args.reusar_scan),
+        "medicao": "loop de investigação (scan+triagem fora do relógio)",
+    }
     return rodada
 
 
@@ -463,7 +505,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--api-token-env", default="CAI_API_TOKEN")
     p.add_argument("--investigacoes", type=int, default=5)
     p.add_argument("--max-turns", type=int, default=150)
-    p.add_argument("--tempo-max", type=int, default=3600, help="segundos por agente")
+    p.add_argument(
+        "--tempo-max",
+        type=int,
+        default=3600,
+        help="segundos por agente (relógio: ataque do Hermes, loop de investigação do atual)",
+    )
+    p.add_argument(
+        "--scan-prep-max",
+        type=int,
+        default=5400,
+        help="teto de sanidade do scan do agente atual; NÃO entra no relógio da rodada",
+    )
+    p.add_argument(
+        "--reusar-scan",
+        default="",
+        help="id de um scan já 'done' para o agente atual investigar, pulando a preparação",
+    )
     p.add_argument("--saida", default="reports/placar")
     args = p.parse_args(argv)
 
@@ -505,6 +563,20 @@ def main(argv: list[str] | None = None) -> int:
         "total_desafios": total,
         "catalogo": catalogo,
         "comparativo": comparativo(rodadas),
+        "metodologia": {
+            "relogio": (
+                "Cada agente é medido só no seu loop: o Hermes no ataque; o atual no loop "
+                "de investigação, com o scan e a triagem preparados fora do relógio "
+                "(--scan-prep-max) ou reusando um scan pronto (--reusar-scan)."
+            ),
+            "tempo_max_s": args.tempo_max,
+            "assimetria": (
+                "Assimetria proposital, é o ponto da troca: o Hermes roda dentro do Kali, "
+                "sem coleira, em --yolo, com o arsenal inteiro; o agente atual roda pelo "
+                "orchestrator, com a coleira do executor e só os binários de lá "
+                "(AGENT_EXECUTOR=auto→local no dev)."
+            ),
+        },
         "rodadas": [asdict(r) for r in rodadas],
     }
     (saida / f"placar-{carimbo}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=2))
