@@ -186,3 +186,39 @@ async def test_falls_back_to_narrative_when_agent_disabled(monkeypatch: pytest.M
     monkeypatch.setattr(cai_expert, "complete", fake_complete)
     out = await cai_expert.investigate_finding(_Finding(), dry_run=True)
     assert out.get("engine") != "agent"
+
+
+class _AchadoDeCodigo:
+    id = "f2"
+    source_tool = "semgrep"
+    title = "XSS: innerHTML com entrada do usuário"
+    severity = "high"
+    payload = {
+        "target": {"value": "code://lab-sast-qa/src/app.js", "asset_type": "repo"},
+        "evidence": [{"snippet": "el.innerHTML = req.query.nome"}],
+    }
+
+
+async def test_agente_em_achado_de_codigo_nao_oferece_comando_de_rede(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """QA de 05/12/2026: o agente tentava curl/nmap/whois contra o nome do projeto.
+
+    Achado de código vai para o revisor de código: só `conclude`, e o prompt diz que
+    não há host. Reverter o ramo faz `run_command` voltar à lista e este teste reprova.
+    """
+    vistos: dict[str, object] = {}
+
+    async def fake_complete_with_tools(messages, *, tools, **_kw):  # type: ignore[no-untyped-def]
+        vistos["tools"] = [t["function"]["name"] for t in tools]
+        vistos["sistema"] = messages[0]["content"]
+        return _msg(
+            "trecho sem escape",
+            [_call("conclude", {"confirmed": True, "assessment": "XSS refletido"})],
+        )
+
+    monkeypatch.setattr("orchestrator.ai.gateway.complete_with_tools", fake_complete_with_tools)
+    out = await cai_expert._investigate_with_cai(_AchadoDeCodigo(), None, True, 5)  # type: ignore[arg-type]
+    assert vistos["tools"] == ["conclude"]
+    assert "não um\nhost" in str(vistos["sistema"])
+    assert out["final_assessment"] == "XSS refletido"

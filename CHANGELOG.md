@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-05
+
+### Fixed
+
+- **O agente não sabia investigar achado de código.** Num achado do semgrep (alvo `code://lab-sast-qa/src/app.js`, tipo `repo`), o laço oferecia `run_command` e o modelo tentava `curl`, `nmap` e `whois` contra o nome do projeto; a coleira recusava com uma mensagem de validação de projeto que não dizia o motivo real. Agora alvo que não é host (`repo`, `image`, `k8s_resource` ou esquema `code://`) roda o agente como revisor de código, só com `conclude` e um prompt que pede origem do dado, sanitização, alcance, exploração e conserto; e o executor recusa comando de rede contra esse alvo dizendo que o alvo é código, não host (`executor.alvo_de_rede`). Testes em `tests/unit/test_agent_loop.py` e `tests/unit/test_agent_executor.py`.
+- **A triagem escrevia "Confidence firme" no meio do texto em português.** O prompt do pentester agora exige todo texto livre em português ("confiança firme/provável/tentativa"); só os nomes de campo do JSON ficam em inglês.
+
 ## [0.7.8] - 2026-12-04
 
 ### Fixed
