@@ -327,6 +327,24 @@ class ExecDecision:
         }
 
 
+# Alvo que não é host de rede: código enviado (`code://`), repositório, imagem de
+# container, recurso de k8s. Contra eles não existe comando de rede que faça sentido.
+_TIPOS_SEM_REDE = frozenset({"repo", "image", "k8s_resource"})
+
+
+def alvo_de_rede(target: str | None, asset_type: str | None) -> bool:
+    """O alvo do achado é algo que se alcança pela rede (host, URL, domínio, porta)?
+
+    Achado de código chegava ao agente e ele tentava `curl`/`nmap`/`whois` contra o
+    nome do projeto como se fosse um host. A coleira recusava as dez voltas, e ainda
+    com o motivo errado ("projeto deve ter de 1 a 64 caracteres", porque o alvo
+    `code://projeto/arquivo.js` não é um nome de projeto). Medido no QA de 05/12/2026.
+    """
+    if (asset_type or "").strip().lower() in _TIPOS_SEM_REDE:
+        return False
+    return not (target or "").startswith("code://")
+
+
 def _binary_of(command: list[str]) -> str:
     return (command[0] if command else "").strip().lower()
 
@@ -366,6 +384,12 @@ def check_command(
 
     if not target:
         return d(False, "sem alvo: o agente só roda comando contra o alvo do finding")
+    if not alvo_de_rede(target, asset_type):
+        return d(
+            False,
+            "o alvo deste achado é código, repositório ou imagem, não um host: comando "
+            "de rede não se aplica. Analise a evidência do achado e feche com conclude",
+        )
     host_alvo = _host_do_alvo(target)
     for arg in command[1:]:
         if any(ch in arg for ch in _SHELL_METACHARS):

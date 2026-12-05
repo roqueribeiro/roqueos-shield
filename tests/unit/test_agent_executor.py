@@ -204,3 +204,28 @@ def test_parse_command_never_uses_shell() -> None:
     assert parse_command("nmap -sV juice-shop") == ["nmap", "-sV", "juice-shop"]
     # o ';' vira argumento, não separador de comando — e o check recusa depois
     assert ";" in " ".join(parse_command("nmap 'a;b'"))
+
+
+def test_coleira_recusa_comando_de_rede_contra_alvo_de_codigo_com_motivo_certo() -> None:
+    """Antes o motivo era "projeto deve ter de 1 a 64 caracteres": verdade nenhuma."""
+    from orchestrator.ai.agentic.executor import Phase, check_command
+
+    d = check_command(
+        ["curl", "http://lab-sast-qa"],
+        phase=Phase.RECON,
+        target="code://lab-sast-qa/src/app.js",
+        asset_type="repo",
+    )
+    assert not d.allowed
+    assert "não um host" in d.reason
+    assert "1 a 64" not in d.reason
+
+
+def test_alvo_de_rede_por_tipo_e_por_esquema() -> None:
+    from orchestrator.ai.agentic.executor import alvo_de_rede
+
+    assert alvo_de_rede("juice-shop", "host")
+    assert alvo_de_rede("http://juice-shop:3000", "url")
+    assert not alvo_de_rede("code://proj/a.py", None)
+    assert not alvo_de_rede("https://github.com/x/y", "repo")
+    assert not alvo_de_rede("nginx:1.25", "image")
