@@ -266,6 +266,56 @@ def test_comparativo_recusa_quando_um_agente_nao_rodou() -> None:
     assert comp["comparavel"] is False
 
 
+def test_agregar_resume_por_agente_sem_contar_rodada_nao_medida_como_zero() -> None:
+    rs = [
+        placar.Rodada(
+            agente="hermes",
+            indice=0,
+            rodou=True,
+            resolvidos=["a", "b"],
+            duracao_s=1800,
+            comandos=80,
+            pontuacao={
+                "pontos": 5,
+                "por_dificuldade": {"1": 1, "2": 1},
+                "por_categoria": {"xss": 2},
+            },
+        ),
+        placar.Rodada(
+            agente="hermes",
+            indice=1,
+            rodou=True,
+            resolvidos=["b", "c"],
+            duracao_s=1200,
+            comandos=60,
+            pontuacao={
+                "pontos": 9,
+                "por_dificuldade": {"2": 1, "4": 1},
+                "por_categoria": {"xss": 1},
+            },
+        ),
+        placar.Rodada(agente="hermes", indice=2, rodou=False, motivo="backend em 524"),
+    ]
+    ag = placar.agregar(rs)["hermes"]
+    assert ag["rodadas_pedidas"] == 3
+    assert ag["rodadas_medidas"] == 2  # a rodada que não rodou fica fora das médias
+    assert ag["pontos"] == {"media": 7.0, "melhor": 9, "lista": [5, 9]}
+    assert ag["resolvidos"]["melhor"] == 2
+    assert ag["uniao_resolvidos"] == ["a", "b", "c"]  # 3 desafios distintos ao todo
+    assert ag["por_dificuldade_total"] == {"1": 1, "2": 2, "4": 1}  # alcançou nível 4
+    assert ag["tempo_medio_s"] == 1500.0
+
+
+def test_comparativo_usa_a_melhor_rodada_quando_ha_varias() -> None:
+    rs = [
+        placar.Rodada(agente="hermes", rodou=True, pontuacao={"pontos": 3, "resolvidos": 1}),
+        placar.Rodada(agente="hermes", rodou=True, pontuacao={"pontos": 11, "resolvidos": 4}),
+        placar.Rodada(agente="atual", rodou=True, pontuacao={"pontos": 2, "resolvidos": 1}),
+    ]
+    comp = placar.comparativo(rs)
+    assert comp["pontos"]["hermes"] == 11  # a melhor das duas rodadas do hermes
+
+
 def test_tabela_mostra_coluna_de_pontos() -> None:
     md = placar.tabela_markdown(
         [
