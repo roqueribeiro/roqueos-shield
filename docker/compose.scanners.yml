@@ -102,8 +102,18 @@ services:
       - cai-net
     volumes:
       - kali_workspace:/workspace
-    # mantém container rodando pra docker exec
-    command: ["sleep", "infinity"]
+    environment:
+      # Com o token, o container sobe o runner do Hermes ao vivo (serve na cai-net, sem
+      # porta no host); sem ele, segue em `sleep infinity` para o `docker exec` do
+      # executor atual. O MESMO valor vai no HERMES_RUNNER_TOKEN do orchestrator.
+      - HERMES_RUNNER_TOKEN=${HERMES_RUNNER_TOKEN:-}
+      - HERMES_RUNNER_PORT=${HERMES_RUNNER_PORT:-8731}
+    # Com token, roda o runner (que mantém o container de pé e ainda aceita docker exec);
+    # sem token, sleep infinity — preserva o comportamento atual.
+    command:
+      - sh
+      - -c
+      - 'if [ -n "$$HERMES_RUNNER_TOKEN" ]; then exec python3 /opt/runner.py; else exec sleep infinity; fi'
     profiles:
       - scanners
 

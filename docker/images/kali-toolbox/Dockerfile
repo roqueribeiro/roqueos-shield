@@ -136,4 +136,10 @@ RUN echo "Installed:" \
 # consegue escrever lá depois (EACCES). Devolve o diretório ao dono que roda o agente.
 RUN chown -R 1000:1000 /home/agente/.msf4
 
+# Runner do Hermes ao vivo (stdlib puro): lança o Hermes, tailha os transcripts dos
+# subagentes e serve as linhas cruas ao orchestrator na cai-net, sem porta no host. Só
+# sobe quando HERMES_RUNNER_TOKEN está no ambiente (ver o command no compose); sem o
+# token o container segue em `sleep infinity` para o `docker exec` do executor atual.
+COPY docker/images/kali-toolbox/runner.py /opt/runner.py
+
 USER 1000

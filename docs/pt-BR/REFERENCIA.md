@@ -280,6 +280,8 @@ Os campos de IA e de escopo também podem ser definidos na tela (tabela `app_set
 | `AGENT_ENABLED` | `true` | O loop ReAct com ferramenta de verdade. `false` volta ao parecer de um prompt só |
 | `AGENT_EXECUTOR` | `auto` | Onde rodam os comandos do agente: `auto` (o container `cai-kali-toolbox` se estiver de pé, senão no próprio processo), `kali` ou `local`. A coleira é a mesma nos dois |
 | `AGENT_LIVE_EXECUTION` | `false` | Permite `dry_run=false`. Desligado, o agente só planeja e mostra os comandos |
+| `HERMES_RUNNER_URL` | _(vazio)_ | O runner fino dentro do kali-toolbox que lança o Hermes e devolve os subagentes em stream. Vazio desliga o motor do Hermes ao vivo. URL interna, ex.: `http://cai-kali-toolbox:8731` |
+| `HERMES_RUNNER_TOKEN` | _(vazio)_ | Autentica o orchestrator no runner; o mesmo valor vai no ambiente do kali-toolbox. Nenhum segredo ou Redis entra no container do operador |
 
 ### Escopo e conformidade
 
