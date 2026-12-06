@@ -59,6 +59,11 @@ class WorkerSettings:
     max_jobs = 4
     job_timeout = 3600  # scans podem ser longos
     keep_result = 3600 * 24
+    # Deixa o POST /scans/{id}/cancel abortar o job que está rodando agora (arq levanta
+    # CancelledError dentro do job). Sem isto, `Job.abort()` só marcava a intenção e o
+    # scan seguia até o fim. O cancelamento persistido em `scans.cancel_requested` é a
+    # garantia que sobrevive ao restart; o abort é o que para na hora.
+    allow_abort_jobs = True
     # arq lê `functions` como ATRIBUTO iterável (não chama um método). Atribuído
     # logo abaixo, após a classe estar definida, pra preservar o late import de
     # `workers` (evita o ciclo queue<->workers) sem quebrar arq >=0.26 (0.28

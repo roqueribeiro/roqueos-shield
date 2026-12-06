@@ -50,6 +50,13 @@ async def run_scan_job(
     async with _db_session() as s:
         await aplicar(s)
 
+    # Cancelamento que PERSISTE ao restart: se o scan foi cancelado antes de o worker
+    # (re)começar este job, NÃO retoma — fecha como `canceled` e sai. Este é o check
+    # que mata o bug de a execução "parada" voltar quando a stack do shield sobe.
+    if scan_id and await _cancelado_antes_de_comecar(UUID(scan_id)):
+        log.info("scan.cancelado_no_inicio", scan_id=scan_id)
+        return {"scan_id": scan_id, "canceled": True}
+
     target = Target(
         asset_type=AssetType(asset_type),
         value=target_value,
@@ -120,8 +127,35 @@ async def run_scan_job(
     }
 
 
+async def _cancelado_antes_de_comecar(scan_id: UUID) -> bool:
+    """O scan foi cancelado antes de o job (re)começar? Fecha como `canceled` e diz True.
+
+    Lê o pedido PERSISTIDO em `scans.cancel_requested`. Se o Postgres não responder,
+    devolve False (o scan segue) em vez de engolir um erro como "não cancelado".
+    """
+    from datetime import UTC, datetime
+
+    from orchestrator.persistence.db import session as _db_session
+    from orchestrator.persistence.models import ScanRow, ScanState
+
+    async with _db_session() as s:
+        row = await s.get(ScanRow, scan_id)
+        if row is None or not row.cancel_requested:
+            return False
+        if row.state in (ScanState.PENDING.value, ScanState.RUNNING.value):
+            row.state = ScanState.CANCELED.value
+            row.finished_at = datetime.now(UTC)
+            s.add(row)
+            await s.commit()
+        return True
+
+
 async def _fechar_scan_interrompido(scan_id: UUID, erro: BaseException) -> None:
-    """Fecha como `failed` o scan cujo job morreu, se ainda estiver aberto."""
+    """Fecha o scan cujo job morreu, se ainda estiver aberto.
+
+    Se o operador cancelou (`cancel_requested`), fecha como `canceled` — não como
+    `failed`: foi uma parada pedida, não uma falha.
+    """
     from datetime import UTC, datetime
 
     from orchestrator.persistence.db import session as _db_session
@@ -136,6 +170,13 @@ async def _fechar_scan_interrompido(scan_id: UUID, erro: BaseException) -> None:
         async with _db_session() as s:
             row = await s.get(ScanRow, scan_id)
             if row is None or row.state not in (ScanState.PENDING.value, ScanState.RUNNING.value):
+                return
+            if row.cancel_requested:
+                row.state = ScanState.CANCELED.value
+                row.finished_at = datetime.now(UTC)
+                s.add(row)
+                await s.commit()
+                log.info("scan.cancelado", scan_id=str(scan_id))
                 return
             row.state = ScanState.FAILED.value
             row.finished_at = datetime.now(UTC)
