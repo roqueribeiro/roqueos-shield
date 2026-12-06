@@ -2136,6 +2136,36 @@
         "title": "Severity",
         "type": "string"
       },
+      "StopOut": {
+        "properties": {
+          "cancelado": {
+            "title": "Cancelado",
+            "type": "boolean"
+          },
+          "finding_id": {
+            "format": "uuid",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "investigacao_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investigacao Id"
+          }
+        },
+        "required": [
+          "finding_id",
+          "cancelado"
+        ],
+        "title": "StopOut",
+        "type": "object"
+      },
       "SummaryOut": {
         "properties": {
           "by_severity": {
@@ -4112,6 +4142,58 @@
         ]
       }
     },
+    "/investigate/{finding_id}/stop": {
+      "post": {
+        "description": "Para a investigação em andamento DESTE achado, sem tocar no pentest.\n\nMarca o cancelamento no Redis; o loop do agente sai na volta seguinte e a tela\npassa a `cancelada`. Não é o botão de parar o scan inteiro (esse é\n`POST /scans/{id}/cancel`) — é parar uma execução sozinha, que era o que faltava.",
+        "operationId": "stop_investigation_investigate__finding_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "Sessao": []
+          }
+        ],
+        "summary": "Stop Investigation",
+        "tags": [
+          "investigate"
+        ]
+      }
+    },
     "/mcp": {
       "post": {
         "description": "Uma mensagem JSON-RPC do protocolo MCP (initialize, tools/list, tools/call…).",
@@ -4598,6 +4680,58 @@
           }
         ],
         "summary": "Get Scan",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/scans/{scan_id}/cancel": {
+      "post": {
+        "description": "Cancela um pentest em andamento — e o cancelamento PERSISTE.\n\nO estado \"cancelado\" é gravado no Postgres (`cancel_requested`), não só no cliente\nnem na fila do arq. Por isso sobrevive ao restart da stack: ao subir, o\n`run_scan_job` lê a marca e NÃO retoma o job. Aqui ainda abortamos o job que está\nrodando agora (allow_abort_jobs), para parar na hora. Scan que já terminou não\ncancela.",
+        "operationId": "cancel_scan_scans__scan_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "Sessao": []
+          }
+        ],
+        "summary": "Cancel Scan",
         "tags": [
           "scans"
         ]

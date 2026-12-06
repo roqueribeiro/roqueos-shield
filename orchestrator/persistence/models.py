@@ -78,6 +78,12 @@ class ScanRow(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     target_id: UUID = Field(foreign_key="targets.id", index=True)
     state: str = Field(default=ScanState.PENDING.value, index=True)
+    # Pedido de cancelamento PERSISTIDO. O cancelamento não pode morar só no cliente
+    # nem só na fila do arq: quando a stack do shield subia de novo, o worker
+    # re-executava o job do zero e a execução "parada" voltava. Gravado aqui, o job
+    # checa no início e NÃO retoma um scan cancelado; o abort do arq para o job que
+    # está rodando agora. Nos dois casos o scan fecha como `canceled`, não revive.
+    cancel_requested: bool = Field(default=False)
     profile: str = "web"  # web | network | full | active | exposure (PERFIS_DO_SCAN)
     requested_scanners: list[str] = Field(default_factory=list, sa_type=JSON)
     options: dict[str, Any] = Field(default_factory=dict, sa_type=JSON)

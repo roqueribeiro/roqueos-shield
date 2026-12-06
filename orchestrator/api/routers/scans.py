@@ -16,7 +16,9 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+import structlog
 from arq import create_pool
+from arq.jobs import Job
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import update
@@ -565,6 +567,57 @@ async def gate_do_scan(
     return _saida(
         "aprovado", f"nenhum achado {'novo ' if so_novos else ''}de {limite} ou acima", **contagem
     )
+
+
+@router.post("/{scan_id}/cancel", response_model=ScanOut)
+async def cancel_scan(scan_id: UUID, session: SessionDep, principal: Principal = _RUN) -> ScanOut:
+    """Cancela um pentest em andamento — e o cancelamento PERSISTE.
+
+    O estado "cancelado" é gravado no Postgres (`cancel_requested`), não só no cliente
+    nem na fila do arq. Por isso sobrevive ao restart da stack: ao subir, o
+    `run_scan_job` lê a marca e NÃO retoma o job. Aqui ainda abortamos o job que está
+    rodando agora (allow_abort_jobs), para parar na hora. Scan que já terminou não
+    cancela.
+    """
+    scan = await session.get(ScanRow, scan_id)
+    if scan is None:
+        raise HTTPException(404, "scan não encontrado")
+    if scan.state not in (ScanState.PENDING.value, ScanState.RUNNING.value):
+        raise HTTPException(409, f"scan já terminou ({scan.state}): não há o que cancelar")
+
+    scan.cancel_requested = True
+    # PENDING: o job pode nem ter começado. Fecha já como canceled (o start-check do
+    # worker também fecharia, mas assim a tela responde na hora). RUNNING: deixa o
+    # pipeline/abort levar a canceled, para não marcar terminado um job que ainda escreve.
+    if scan.state == ScanState.PENDING.value:
+        scan.state = ScanState.CANCELED.value
+        scan.finished_at = datetime.now(UTC)
+    session.add(scan)
+    await log_audit_event(
+        session,
+        action="scan.cancel",
+        actor=principal.email,
+        resource_type="scan",
+        resource_id=scan_id,
+        authorization_ref=scan.authorization_ref,
+        metadata={"state": scan.state},
+    )
+    await session.commit()
+    await session.refresh(scan)
+
+    # Melhor-esforço: aborta o job que roda agora (allow_abort_jobs no worker). Se o
+    # Redis ou o job não responderem, o cancelamento persistido ainda segura no
+    # restart — o abort é só para parar mais rápido.
+    try:
+        pool = await create_pool(_redis_settings())
+        await Job(f"scan-{scan_id}", redis=pool).abort()
+    except Exception as e:  # noqa: BLE001
+        # O abort é extra; o cancelamento persistido em `cancel_requested` é a garantia.
+        structlog.get_logger(__name__).warning(
+            "scan.cancel_abort_falhou", scan_id=str(scan_id), error=str(e)[:200]
+        )
+
+    return _to_out(scan)
 
 
 @router.delete("/{scan_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -61,6 +61,32 @@ def chave_do_achado(finding_id: UUID | str) -> str:
     return f"rs:agente_ao_vivo:achado:{finding_id}"
 
 
+def chave_cancelar(investigacao_id: str) -> str:
+    return f"rs:agente_ao_vivo:cancelar:{investigacao_id}"
+
+
+async def pedir_cancelamento(finding_id: UUID | str) -> str | None:
+    """Pede o cancelamento da investigação mais recente de um achado.
+
+    Grava uma marca no Redis que o loop lê a cada volta. Devolve o id da investigação
+    marcada, ou ``None`` se não há investigação ao vivo recente (ou o Redis não
+    respondeu) — a rota traduz isso num 404 em vez de fingir que parou algo.
+    """
+    from orchestrator.ai.ao_vivo import _cliente
+
+    try:
+        r = _cliente()
+        inv_id = await r.get(chave_do_achado(finding_id))
+        if not inv_id:
+            return None
+        inv = inv_id.decode() if isinstance(inv_id, bytes) else str(inv_id)
+        await r.set(chave_cancelar(inv), "1", ex=TTL_SEGUNDOS)
+        return inv
+    except Exception as e:  # noqa: BLE001
+        log.warning("agent.cancel_request_failed", finding_id=str(finding_id), error=str(e)[:200])
+        return None
+
+
 def _agora() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -254,4 +280,25 @@ class InvestigacaoAoVivo:
         self._passo("erro", texto=texto)
         self.doc["erro"] = texto
         self.doc["estado"] = "falhou"
+        await self._enviar()
+
+    async def cancelado(self) -> bool:
+        """O operador pediu para parar esta investigação? Lê a marca no Redis.
+
+        Nunca levanta: sem Redis devolve ``False`` (a investigação segue, como já
+        seguia antes de existir cancelamento — o botão de parar é um extra, não um
+        ponto de falha).
+        """
+        from orchestrator.ai.ao_vivo import _cliente
+
+        try:
+            return bool(await _cliente().get(chave_cancelar(self.id)))
+        except Exception as e:  # noqa: BLE001
+            log.warning("agent.cancel_check_failed", investigacao=self.id, error=str(e)[:200])
+            return False
+
+    async def cancelar(self) -> None:
+        """Fecha a investigação como parada pelo operador (estado terminal)."""
+        self._passo("cancelado", texto="investigação parada pelo operador")
+        self.doc["estado"] = "cancelada"
         await self._enviar()

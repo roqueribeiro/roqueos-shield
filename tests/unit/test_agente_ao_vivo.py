@@ -243,6 +243,55 @@ async def test_limite_de_voltas_e_dito(monkeypatch: pytest.MonkeyPatch, docs: _D
     assert docs.docs[-1]["passos"][-1]["tipo"] == "limite"
 
 
+async def test_parar_a_investigacao_fecha_como_cancelada(
+    monkeypatch: pytest.MonkeyPatch, docs: _Docs
+) -> None:
+    # O operador pediu para parar: o loop vê a marca na 1ª volta, sai sem chamar o
+    # modelo e a tela fica `cancelada` — parar uma execução sem derrubar o pentest.
+    class _R:
+        async def get(self, k: str) -> bytes | None:
+            return b"1" if ":cancelar:" in k else None
+
+    monkeypatch.setattr(ao_vivo, "_cliente", lambda: _R())
+
+    async def nunca(messages: Any, **kw: Any) -> None:
+        raise AssertionError("o modelo não devia ser chamado após o cancelamento")
+
+    monkeypatch.setattr("orchestrator.ai.gateway.complete_with_tools", nunca)
+    await cai_expert.investigate_finding(_Finding(), dry_run=True, max_steps=5)
+    final = docs.docs[-1]
+    assert final["estado"] == "cancelada"
+    assert final["passos"][-1]["tipo"] == "cancelado"
+
+
+async def test_pedir_cancelamento_sem_investigacao_recente_diz_nao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _R:
+        async def get(self, k: str) -> None:
+            return None
+
+    monkeypatch.setattr(ao_vivo, "_cliente", lambda: _R())
+    assert await agente_ao_vivo.pedir_cancelamento("fX") is None
+
+
+async def test_pedir_cancelamento_marca_a_investigacao_mais_recente(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store: dict[str, bytes] = {agente_ao_vivo.chave_do_achado("fX"): b"inv123"}
+
+    class _R:
+        async def get(self, k: str) -> bytes | None:
+            return store.get(k)
+
+        async def set(self, k: str, v: str, ex: int) -> None:
+            store[k] = v.encode() if isinstance(v, str) else v
+
+    monkeypatch.setattr(ao_vivo, "_cliente", lambda: _R())
+    assert await agente_ao_vivo.pedir_cancelamento("fX") == "inv123"
+    assert store[agente_ao_vivo.chave_cancelar("inv123")] == b"1"
+
+
 async def test_sem_redis_a_investigacao_segue(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fora(*a: Any) -> None:
         raise ConnectionError("redis fora")

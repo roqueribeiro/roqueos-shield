@@ -124,3 +124,38 @@ async def investigate(
         dry_run=body.dry_run,
         trace_url=result.get("trace_url"),
     )
+
+
+class StopOut(BaseModel):
+    finding_id: UUID
+    cancelado: bool
+    investigacao_id: str | None = None
+
+
+@router.post("/{finding_id}/stop", response_model=StopOut)
+async def stop_investigation(
+    finding_id: UUID,
+    session: SessionDep,
+    principal: Principal = _RUN,
+) -> StopOut:
+    """Para a investigação em andamento DESTE achado, sem tocar no pentest.
+
+    Marca o cancelamento no Redis; o loop do agente sai na volta seguinte e a tela
+    passa a `cancelada`. Não é o botão de parar o scan inteiro (esse é
+    `POST /scans/{id}/cancel`) — é parar uma execução sozinha, que era o que faltava.
+    """
+    from orchestrator.ai import agente_ao_vivo
+
+    inv_id = await agente_ao_vivo.pedir_cancelamento(finding_id)
+    await log_audit_event(
+        session,
+        action="investigate.cancel",
+        actor=principal.email,
+        resource_type="finding",
+        resource_id=finding_id,
+        metadata={"investigacao_id": inv_id, "atendido": inv_id is not None},
+    )
+    await session.commit()
+    if inv_id is None:
+        raise HTTPException(404, "nenhuma investigação ao vivo recente para este achado")
+    return StopOut(finding_id=finding_id, cancelado=True, investigacao_id=inv_id)

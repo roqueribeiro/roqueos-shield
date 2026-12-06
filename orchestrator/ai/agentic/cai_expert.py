@@ -240,6 +240,14 @@ async def _loop(
     tool_calls_made = 0
     executed = 0
     for step in range(voltas):
+        # Parar uma investigação sem derrubar o pentest: o operador marca o
+        # cancelamento (rota /investigate/{id}/stop), e o loop sai na volta seguinte,
+        # fechando como `cancelada` em vez de seguir gastando o modelo e a coleira.
+        if await vivo.cancelado():
+            await vivo.cancelar()
+            return _agent_result(
+                transcript, "investigação parada pelo operador", tool_calls_made, executed, dry_run
+            )
         await vivo.pensando(step + 1)
         msg = await complete_with_tools(
             messages,
