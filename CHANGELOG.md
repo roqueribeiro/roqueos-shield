@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.11] - 2026-12-06
+
+### Added
+
+- **O agente ao vivo mostra a árvore de subagentes do Hermes, clicável e em tempo real.** Para o Hermes virar o motor ao vivo (decisão de 03/12/2026) sem a coleira, o doc ao vivo passou a carregar a hierarquia orquestrador→subagentes: `orchestrator/ai/agentic/hermes_stream.py` parseia o `--format stream-json` e os transcripts que o Hermes grava por subagente (`~/.hermes/cache/delegation/live/`), e `orchestrator/ai/agentic/hermes_ao_vivo.py` monta o documento com passos `delegacao` (um por `delegate_task`, com `subagentes[]`: o objetivo e o contexto que o orquestrador mandou, o resultado quando chega e os passos internos de cada subagente ao vivo) e `ferramenta`. A tela standalone (`ROSPentestAgente.vue`) desenha o grafo de subagentes e a linha do tempo (pt-BR, en-US, es-ES). Testes contra as linhas cruas de um run real no Kali.
+- **Runner do Hermes no Kali + launcher no orchestrator, com o perímetro no lugar da coleira.** `docker/images/kali-toolbox/runner.py` (só stdlib) lança o Hermes, tailha os transcripts e devolve as linhas cruas por HTTP com token, sem porta no host (cai-net) — nem o segredo nem o Redis entram no container do operador. `orchestrator/ai/agentic/hermes_launcher.py` valida o escopo por `validate_target_value` ANTES de lançar (alvo fora da allowlist não lança e o runner nem é contatado), consome o stream, redige com `scrub`, publica no doc ao vivo e, no stop, alcança o processo no Kali reusando a marca de cancelamento persistida (`rs:agente_ao_vivo:cancelar:<id>`). Config nova: `HERMES_RUNNER_URL`/`HERMES_RUNNER_TOKEN`; o kali-toolbox sobe o runner quando o token está no ambiente, senão segue em `sleep infinity`.
+
 ## [0.7.10] - 2026-12-06
 
 ### Added
