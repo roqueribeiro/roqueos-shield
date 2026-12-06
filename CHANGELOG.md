@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.10] - 2026-12-06
+
+### Added
+
+- **Parar uma investigação sem parar o pentest, e um cancelamento que não ressuscita.** Antes, para interromper o agente num achado o operador tinha de cancelar o scan inteiro, e o scan voltava a rodar quando a stack reiniciava (o job do arq era re-executado sem checar nada). Agora `POST /investigate/{finding_id}/stop` para só aquela investigação (o laço lê a marca no Redis a cada volta e fecha como `cancelada`), e `POST /scans/{scan_id}/cancel` persiste o pedido em `scans.cancel_requested`: o job checa a marca ao começar e não resume, o arq aborta o job em curso (`allow_abort_jobs`), e o scan fecha como `canceled` em vez de ressuscitar. A tela ganhou botão de parar no agente ao vivo e de parar o pentest na lista de scans (pt-BR, en-US, es-ES). Migração `0015_scan_cancel_requested`. Testes em `tests/unit/test_agente_ao_vivo.py` e `tests/integration/test_cancelar_scan.py`.
+
 ## [0.7.9] - 2026-12-05
 
 ### Fixed
