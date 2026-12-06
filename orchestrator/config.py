@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     # container único o comando nasce ao lado dos segredos. Com False, a investigação
     # PLANEJA (dry_run=true) e mostra os comandos; ninguém os executa pela API.
     AGENT_LIVE_EXECUTION: bool = False
+    # Runner do Hermes ao vivo: o serviço HTTP fino DENTRO do kali-toolbox, na cai-net,
+    # que lança o Hermes, tailha os transcripts dos subagentes e devolve as linhas cruas
+    # ao orchestrator (quem parseia, agrega e publica no Redis é o launcher aqui, para o
+    # segredo e o Redis não entrarem no container do operador). Vazio = o motor Hermes
+    # ao vivo fica desligado e a investigação segue pelo loop da coleira. O token
+    # autentica o launcher no runner; sem ele, o runner recusa /lancar e /parar.
+    HERMES_RUNNER_URL: str = ""
+    HERMES_RUNNER_TOKEN: str = ""
     # Aliases legados (mantidos por compatibilidade, não usados pelo gateway)
     LLM_LOCAL_BASE_URL: str = "http://ollama:11434/v1"
     LLM_LOCAL_MODEL: str = "ollama/qwen2.5:32b-instruct-q4_K_M"

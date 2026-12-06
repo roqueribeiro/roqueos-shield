@@ -280,6 +280,8 @@ The AI and scope fields can also be set in the screen (`app_settings` table). **
 | `AGENT_ENABLED` | `true` | The ReAct loop with real tools. `false` falls back to a single-prompt opinion |
 | `AGENT_EXECUTOR` | `auto` | Where the agent's commands run: `auto` (the `cai-kali-toolbox` container if it is up, else in-process), `kali` or `local`. The leash is the same in both |
 | `AGENT_LIVE_EXECUTION` | `false` | Allows `dry_run=false`. Off, the agent only plans and shows the commands |
+| `HERMES_RUNNER_URL` | _(empty)_ | The thin runner inside the kali-toolbox that launches Hermes and streams its subagents back. Empty turns the live-Hermes engine off. Internal URL, e.g. `http://cai-kali-toolbox:8731` |
+| `HERMES_RUNNER_TOKEN` | _(empty)_ | Authenticates the orchestrator to the runner; the same value goes in the kali-toolbox environment. No secret or Redis ever enters the operator container |
 
 ### Scope and compliance
 

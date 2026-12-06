@@ -345,6 +345,18 @@ class AgregadorHermes:
             self.doc["veredito"] = veredito
             self.doc["estado"] = "concluida"
 
+    def cancelar(self) -> None:
+        """Fecha o doc como parado pelo operador (estado terminal). Espelha o agente_ao_vivo."""
+        self._novo_passo("cancelado", texto="investigação parada pelo operador")
+        self.doc["estado"] = "cancelada"
+
+    def falhar(self, erro: BaseException) -> None:
+        """Fecha o doc como falho (estado terminal), sem levantar."""
+        texto = _limpo(f"{type(erro).__name__}: {erro}", 500)
+        self._novo_passo("erro", texto=texto)
+        self.doc["erro"] = texto
+        self.doc["estado"] = "falhou"
+
     # --- subagentes: manifesto e transcript ao vivo -------------------------------
 
     def registrar_manifesto(self, man: ManifestDelegacao) -> None:
