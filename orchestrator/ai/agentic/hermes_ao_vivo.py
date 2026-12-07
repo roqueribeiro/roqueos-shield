@@ -274,7 +274,17 @@ class AgregadorHermes:
                 passo["delegation_id"] = deleg.delegation_id
                 passo["note"] = _limpo(deleg.note, 1000)
                 self._casar_resultados(passo, deleg.resultados)
-            passo["estado"] = "erro" if ev.is_error else "concluida"
+            recusada = bool(ev.is_error) or bool(deleg is not None and deleg.error)
+            if recusada:
+                # O motivo da recusa vai para o grafo (antes só o "erro" chegava, e o
+                # operador não tinha como saber por quê), e o subagente que nunca rodou
+                # não fica "em andamento" para sempre.
+                motivo = deleg.error if deleg is not None and deleg.error else ev.output
+                passo["erro"] = _limpo(motivo, 1000)
+                for sub in passo["subagentes"]:
+                    if sub.get("estado") == "em_andamento":
+                        sub["estado"] = "erro"
+            passo["estado"] = "erro" if recusada else "concluida"
             self.doc["estado"] = "pensando"
         else:
             saida = _limpo(ev.output, TETO_DE_SAIDA)

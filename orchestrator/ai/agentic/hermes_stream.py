@@ -128,6 +128,9 @@ class ResultadoDelegacao:
     delegation_id: str | None
     resultados: list[ResultadoSubagente]
     note: str
+    # O Hermes recusa a delegação inteira devolvendo `{"error": "..."}` (por exemplo,
+    # pedir mais filhos do que `delegation.oneshot_max_children` permite).
+    error: str = ""
 
 
 @dataclass(frozen=True)
@@ -186,6 +189,7 @@ class EventoToolResult:
             delegation_id=str(dado["delegation_id"]) if dado.get("delegation_id") else None,
             resultados=resultados,
             note=str(dado.get("note") or ""),
+            error=str(dado.get("error") or ""),
         )
 
 
