@@ -194,8 +194,16 @@ RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
     # test_investigacao_nao_mente.py agora fecham). O `import litellm` sozinho não
     # dispara o import, então o build e o CI passavam: só o loop ao vivo quebrava.
     # Tirar junto com o pin do mcp quando o semgrep subir para mcp 2.x.
-    && uv pip install --system --no-cache-dir "litellm<1.106" \
-    && rm /tmp/requirements.txt
+    # O override do filelock: o litellm < 1.106 declara filelock < 4, e sem isto o
+    # downgrade puxava o filelock de volta para a 3.32.7 (CVE-2026-112940, corrigido na
+    # 4.2.1), desfazendo o que o lock fixou. O filelock 4 não tem quebra de API que o
+    # litellm use (a 4.0 só acrescenta no SoftReadWriteLock); medido em 07/12/2026: o
+    # litellm 1.105.7 importa e o semgrep roda com o filelock 4.3.3.
+    && grep -i '^filelock==' /tmp/requirements.txt | cut -d' ' -f1 > /tmp/override.txt \
+    && test -s /tmp/override.txt \
+    && uv pip install --system --no-cache-dir "litellm<1.106" --override /tmp/override.txt \
+    && python -c "import filelock, litellm; assert int(filelock.__version__.split('.')[0]) >= 4, filelock.__version__" \
+    && rm /tmp/requirements.txt /tmp/override.txt
 # checkov (IaC) sai do ambiente do app e vai para um venv proprio.
 #
 # POR QUE, medido em 2026-08-29 na imagem publicada: `checkov` sem pin resolvia

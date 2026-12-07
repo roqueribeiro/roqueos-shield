@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.14] - 2026-12-07
+
+### Security
+
+- **O filelock corrigido chega de fato à imagem.** A 0.7.13 subiu o lock para o filelock 4.3.3, mas a imagem rebaixa o litellm para `<1.106` (o semgrep prende o mcp na 1.x), e esse litellm declara `filelock<4`: o downgrade trazia o filelock 3.32.7 de volta e o Trivy do release barrou de novo (CVE-2026-112940). O Dockerfile agora faz o downgrade com o filelock do lock como override e confere no build que o filelock instalado é 4.x. Medido: o litellm 1.105.7 importa e o semgrep 1.182.1 roda com o filelock 4.3.3. A tag v0.7.13 existe no git, mas só a imagem do operador dela foi publicada; o motor sai nesta.
+
 ## [0.7.13] - 2026-12-07
 
 ### Security
