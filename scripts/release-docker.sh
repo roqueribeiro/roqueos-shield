@@ -76,13 +76,16 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-# 3. não republica (nenhuma das duas)
-for t in "${TAG}" "${TAG}-standalone"; do
-  if docker buildx imagetools inspect "${IMAGE}:${t}" >/dev/null 2>&1; then
-    echo "ERRO: ${IMAGE}:${t} já existe no Docker Hub. Suba a versão no pyproject.toml." >&2
-    exit 1
-  fi
-done
+# 3. não republica (nenhuma das duas). O operador tem a própria checagem lá embaixo: o
+# motor já publicado na mesma versão não pode barrar a imagem do operador dela.
+if [ "${SO_OPERADOR}" = "0" ]; then
+  for t in "${TAG}" "${TAG}-standalone"; do
+    if docker buildx imagetools inspect "${IMAGE}:${t}" >/dev/null 2>&1; then
+      echo "ERRO: ${IMAGE}:${t} já existe no Docker Hub. Suba a versão no pyproject.toml." >&2
+      exit 1
+    fi
+  done
+fi
 
 echo "==> builder buildx (${BUILDER})"
 # Rosetta sem a flag P quebra o semgrep amd64 no meio do build (e o registro some a cada
