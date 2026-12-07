@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`release-docker.sh --operador` publica depois do motor.** A checagem "o motor desta versão já está no Hub" rodava antes do caminho do operador, então publicar o motor primeiro (a ordem natural) barrava a imagem do operador da mesma versão. Agora ela vale só para o motor; o operador tem a checagem própria. A 0.7.15 do operador saiu com este script.
+
 ## [0.7.15] - 2026-12-07
 
 ### Fixed
