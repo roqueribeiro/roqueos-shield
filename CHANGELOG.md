@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.13] - 2026-12-07
+
+### Security
+
+- **A imagem volta a passar no Trivy (CRITICAL/HIGH com correção) sem exceção nova.** A 0.7.12 foi barrada no release porque três aceites venceram hoje: filelock 3.32.7 (CVE-2026-112940) e, no binário do nuclei, go-jose 4.1.4 (CVE-2026-116587) e x/net 0.56 (CVE-2026-78661). Os três foram consertados, não prorrogados: o litellm sobe para 1.109.5, a primeira versão que aceita filelock 4, e o lock leva o filelock para 4.3.3; o nuclei passa a ser compilado do tag oficial v3.11.1 no build da imagem, com go-jose 4.1.6, x/net 0.62.0 e Go 1.27.4, porque a última release do nuclei ainda sai com as versões vulneráveis. As três entradas saíram do `.trivyignore.yaml`. A tag v0.7.12 existe no git, mas a imagem final dela nunca foi publicada: só a candidata ficou no Hub.
+
 ## [0.7.12] - 2026-12-07
 
 ### Added
