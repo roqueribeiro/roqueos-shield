@@ -19,7 +19,18 @@
 # O roqueos-server fixa a versão da imagem (não usa :latest), então :latest só se move
 # com --latest, para quem sobe o compose de dev à mão.
 #
-# Uso: scripts/release-docker.sh [--latest]
+# A imagem do OPERADOR (kali-toolbox: Kali + Hermes + runner) é o container onde o agente
+# roda de verdade. Ela NÃO sobe num release normal: é pesada (Kali, ~GBs) e o que a
+# segura não é o Trivy e sim o perímetro do operador (egress só para o escopo, sem
+# segredo, sem Redis). Publique-a com `--operador`, sozinha. Por isso:
+#   - é amd64 (a frota de produção é amd64; arm64 entra depois se precisar);
+#   - o Trivy roda em modo RELATÓRIO, não hard fail: um toolbox ofensivo tem CVE de
+#     propósito (metasploit, binários de pentest), e ele não fica exposto — roda isolado
+#     pelo perímetro. O relatório fica visível; a trava de verdade é o escopo.
+#   - nunca move :latest.
+#
+# Uso: scripts/release-docker.sh [--latest]        (motor + standalone)
+#      scripts/release-docker.sh --operador         (só a imagem do operador)
 #      BUILDER=colima scripts/release-docker.sh [--latest]   (Mac com Colima; ver abaixo)
 #
 # BUILDER escolhe o builder do buildx. O default cria um builder docker-container, que
@@ -32,12 +43,15 @@
 set -euo pipefail
 
 IMAGE="roqueribeiro1988/roqueos-shield"
+IMAGE_OPERADOR="roqueribeiro1988/roqueos-shield-operador"
 BUILDER="${BUILDER:-roqueos-shield-builder}"
 MOVER_LATEST=0
+SO_OPERADOR=0
 for arg in "$@"; do
   case "$arg" in
     --latest) MOVER_LATEST=1 ;;
-    *) echo "uso: $0 [--latest]" >&2; exit 2 ;;
+    --operador) SO_OPERADOR=1 ;;
+    *) echo "uso: $0 [--latest] | --operador" >&2; exit 2 ;;
   esac
 done
 
@@ -89,6 +103,36 @@ fi
 docker buildx inspect "${BUILDER}" >/dev/null 2>&1 ||
   docker buildx create --name "${BUILDER}" --driver docker-container
 docker buildx inspect --bootstrap "${BUILDER}" >/dev/null
+
+# Caminho do operador: só a imagem do kali-toolbox (Kali + Hermes + runner), amd64, Trivy
+# em relatório. É o que a stack de produção precisa pra subir o container do operador.
+if [ "${SO_OPERADOR}" = "1" ]; then
+  if docker buildx imagetools inspect "${IMAGE_OPERADOR}:${TAG}" >/dev/null 2>&1; then
+    echo "ERRO: ${IMAGE_OPERADOR}:${TAG} já existe no Docker Hub. Suba a versão." >&2
+    exit 1
+  fi
+  echo "==> build amd64 e push de ${IMAGE_OPERADOR}:${TAG} (operador: Kali + Hermes)"
+  docker buildx build --builder "${BUILDER}" \
+    --platform linux/amd64 \
+    -f docker/images/kali-toolbox/Dockerfile \
+    --label "org.opencontainers.image.version=${VERSAO}" \
+    --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+    -t "${IMAGE_OPERADOR}:${TAG}" \
+    --push .
+  echo "==> Trivy (relatório, não hard fail) em ${IMAGE_OPERADOR}:${TAG}"
+  # Toolbox ofensivo: CVE é esperado e o que o segura é o perímetro, não o Trivy. O
+  # relatório fica visível; nunca derruba a publicação. silencio-ok: relatório, não gate.
+  if command -v trivy >/dev/null 2>&1; then
+    trivy image --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+      --exit-code 0 "${IMAGE_OPERADOR}:${TAG}" || true
+  else
+    echo "    (trivy não instalado localmente; rode o relatório à mão se quiser)"
+  fi
+  echo
+  echo "==> publicado: ${IMAGE_OPERADOR}:${TAG} (amd64). Nunca move :latest."
+  echo "O roqueos-server sobe o container do operador com esta imagem e passa o token."
+  exit 0
+fi
 
 # As duas sobem primeiro como CANDIDATAS (`vX.Y.Z-candidato`): o Trivy roda nelas e só
 # depois elas viram `vX.Y.Z` e `vX.Y.Z-standalone`. Antes, a tag final subia antes do
