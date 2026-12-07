@@ -365,3 +365,61 @@ def test_desconhecido_vira_passo_preservado():
     agg.evento(parse_linha_stream(json.dumps({"type": "thinking", "text": "..."})))
     assert agg.passos[0]["tipo"] == "desconhecido"
     assert agg.passos[0]["subtipo"] == "thinking"
+
+
+# --- 07/12/2026, produção: o manifesto real do Hermes v0.23.6 não tem `completed` ------
+
+
+def _manifesto_real(status: str, deleg: str = "deleg_a3468a54") -> dict:
+    """O manifest.json como o Hermes v0.23.6 escreve: só status/exit_reason."""
+    return {
+        "delegation_id": deleg,
+        "started": "2026-12-07 15:22:19",
+        "task_count": 1,
+        "model": "qwen3.6-35b-a3b-abliterated",
+        "tasks": [
+            {
+                "index": 0,
+                "goal": "Responda apenas com a palavra pong.",
+                "log": "task-0.log",
+                "status": status,
+                "exit_reason": status if status != "running" else None,
+                "model": "qwen3.6-35b-a3b-abliterated",
+            }
+        ],
+    }
+
+
+def test_manifesto_reescrito_fecha_o_subagente_quando_termina():
+    # Mutação: ler só `completed` (o campo não existe no manifesto real) deixa o
+    # subagente "em_andamento" para sempre, que foi o que a tela mostrou em produção.
+    agg = _agg()
+    agg.evento(parse_linha_stream(LINHA_TOOL_USE))
+    agg.registrar_manifesto(parse_manifest(_manifesto_real("running")))
+    sub = agg.passos[0]["subagentes"][0]
+    assert sub["estado"] == "em_andamento"
+    agg.registrar_manifesto(parse_manifest(_manifesto_real("completed")))
+    assert sub["estado"] == "concluida"
+    assert sub["status"] == "completed"
+
+
+def test_manifesto_com_tarefa_que_falhou_marca_erro():
+    agg = _agg()
+    agg.evento(parse_linha_stream(LINHA_TOOL_USE))
+    agg.registrar_manifesto(parse_manifest(_manifesto_real("failed")))
+    assert agg.passos[0]["subagentes"][0]["estado"] == "erro"
+
+
+def test_manifesto_de_outra_delegacao_nao_sequestra_a_aberta():
+    # O cache de delegações do Kali guarda as pastas de lançamentos anteriores. Uma
+    # delegação aberta que já tem id próprio não pode adotar o manifesto de outra.
+    agg = _agg()
+    agg.evento(parse_linha_stream(LINHA_TOOL_USE))
+    agg.registrar_manifesto(parse_manifest(_manifesto_real("running", "deleg_nova")))
+    agg.registrar_manifesto(parse_manifest(_manifesto_real("completed", "deleg_velha")))
+    passo = agg.passos[0]
+    assert passo["delegation_id"] == "deleg_nova"
+    assert passo["subagentes"][0]["estado"] == "em_andamento"
+    # e a linha de transcript da pasta velha também não entra na árvore desta
+    agg.linha_subagente(0, parse_linha_transcript(TRANSCRITO[2]), delegation_id="deleg_velha")
+    assert passo["subagentes"][0]["passos"] == []

@@ -319,6 +319,15 @@ def parse_linha_transcript(linha: str) -> LinhaTranscript | None:
     return LinhaTranscript(hora=hora, tipo=tipo, texto=texto.strip())
 
 
+# Estados terminais de uma tarefa no `manifest.json`. O Hermes v0.23.6 escreve só
+# `status`/`exit_reason` (não há campo `completed`): medido em produção em 07/12/2026,
+# o subagente terminava e o grafo o mostrava "em andamento" para sempre.
+STATUS_TERMINAIS_OK = frozenset({"completed", "done", "success", "succeeded"})
+STATUS_TERMINAIS_ERRO = frozenset(
+    {"failed", "error", "errored", "timeout", "timed_out", "cancelled", "canceled", "interrupted"}
+)
+
+
 @dataclass(frozen=True)
 class TarefaManifest:
     """Uma entrada de `manifest.json.tasks[]`: um subagente e seu estado."""
@@ -330,6 +339,7 @@ class TarefaManifest:
     exit_reason: str
     model: str
     completed: bool
+    failed: bool = False
 
 
 @dataclass(frozen=True)
@@ -349,15 +359,19 @@ def parse_manifest(dado: dict[str, Any]) -> ManifestDelegacao:
     for t in dado.get("tasks") or []:
         if not isinstance(t, dict):
             continue
+        status = str(t.get("status") or "")
+        st = status.strip().lower()
+        falhou = st in STATUS_TERMINAIS_ERRO
         tarefas.append(
             TarefaManifest(
                 index=_inteiro(t.get("index")),
                 goal=str(t.get("goal") or ""),
                 log=str(t.get("log") or ""),
-                status=str(t.get("status") or ""),
+                status=status,
                 exit_reason=str(t.get("exit_reason") or ""),
                 model=str(t.get("model") or ""),
-                completed=bool(t.get("completed")),
+                completed=bool(t.get("completed")) or st in STATUS_TERMINAIS_OK or falhou,
+                failed=falhou,
             )
         )
     return ManifestDelegacao(
