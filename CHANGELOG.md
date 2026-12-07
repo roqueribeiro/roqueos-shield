@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A delegação com mais de dois subagentes deixa de ser recusada.** Numa execução one-shot (o modo do runner) o Hermes limita a delegação a `delegation.oneshot_max_children`, 2 por padrão, e recusa a delegação INTEIRA quando o agente pede mais: em produção, uma investigação de três frentes virou zero subagentes e o agente principal fez tudo sozinho. A imagem do operador agora fixa o limite em 4 e confere no build. Medido em produção com o limite em 4: a mesma investigação abriu três subagentes, e os três fecharam como concluídos no grafo (8, 25 e 48 passos).
 - **O grafo mostra por que a delegação falhou.** Antes, uma recusa do `delegate_task` virava só `erro`, sem motivo, e os subagentes pedidos ficavam "em andamento" para sempre. Agora o motivo vai para o passo da delegação (`erro`) e os subagentes que nunca rodaram fecham como erro, também quando o Hermes devolve `{"error": ...}` sem marcar `is_error`.
+- **`release-docker.sh --operador` publica depois do motor.** A checagem "o motor desta versão já está no Hub" rodava antes do caminho do operador, então publicar o motor primeiro (a ordem natural) barrava a imagem do operador da mesma versão. Agora ela vale só para o motor; o operador tem a checagem própria. A 0.7.15 do operador saiu com este script.
 
 ## [0.7.15] - 2026-12-07
 
