@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.15] - 2026-12-07
+
+### Fixed
+
+- **O subagente fecha no grafo ao vivo quando termina.** O manifesto que o Hermes v0.23.6 escreve marca a tarefa só com `status`/`exit_reason` (`"completed"`), sem o campo `completed` que o parser lia: em produção a delegação concluía e os subagentes ficavam "em andamento" para sempre. O parser agora lê o `status` (concluída, ou erro para `failed`/`timeout`/`cancelled`), o runner reemite o manifesto toda vez que ele muda (antes só a primeira leitura, ainda `running`, chegava ao orchestrator) e o subagente que falhou aparece como erro.
+- **Uma delegação antiga não sequestra a atual.** O cache de delegações do Hermes no container do operador sobrevive entre execuções: o runner passava a pasta de um lançamento anterior como se fosse desta investigação, e o agregador a adotava na delegação aberta. O runner agora ignora pasta que não foi tocada desde o início da execução, e o agregador só adota manifesto numa delegação aberta que ainda não tem id.
+- **Sem processo zumbi no container do operador.** O runner é o PID 1 do container: ao parar uma investigação o Hermes morto ficava `<defunct>`. O runner passa a colher os filhos órfãos já encerrados a cada 5 s, sem tocar no processo da execução em andamento.
+
 ## [0.7.14] - 2026-12-07
 
 ### Security

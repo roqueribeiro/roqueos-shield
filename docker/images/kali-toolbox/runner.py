@@ -66,6 +66,78 @@ def ler_manifesto(caminho: Path) -> dict[str, Any] | None:
     return dado if isinstance(dado, dict) else None
 
 
+# Folga para o relógio do sistema de arquivos (granularidade de mtime) na comparação
+# com o início do lançamento.
+FOLGA_MTIME = 2.0
+
+
+def pasta_desta_execucao(pasta: Path, inicio: float) -> bool:
+    """A pasta de delegação foi criada ou tocada depois do lançamento?
+
+    Olha a pasta e os arquivos dela (o manifesto e os logs são reescritos enquanto os
+    subagentes andam). Pasta de um lançamento anterior fica de fora.
+    """
+    try:
+        mtimes = [pasta.stat().st_mtime]
+        mtimes += [f.stat().st_mtime for f in pasta.iterdir() if f.is_file()]
+    except OSError:
+        return False
+    return max(mtimes) >= inicio - FOLGA_MTIME
+
+
+def colher_zumbis(protegidos: set[int]) -> int:
+    """Recolhe processos zumbis órfãos (o runner é o PID 1 do container).
+
+    O Hermes sobe processos que sobrevivem ao pai (o gateway, o supervisor); quando o
+    pai morre eles são reparentados ao PID 1, e um PID 1 que não chama ``wait`` os
+    deixa como ``<defunct>``, um por investigação. Só colhe quem está em estado ``Z``
+    e não é filho que um ``Popen`` ainda vai esperar (``protegidos``), para não roubar
+    o código de saída dele. Devolve quantos colheu. Nunca levanta.
+    """
+    colhidos = 0
+    try:
+        entradas = os.listdir("/proc")
+    except OSError:
+        return 0
+    for nome in entradas:
+        if not nome.isdigit():
+            continue
+        pid = int(nome)
+        if pid in protegidos:
+            continue
+        try:
+            with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+                stat = f.read()
+            # Formato: "pid (comm) estado ppid ...": o comm pode ter espaço e parêntese.
+            resto = stat.rsplit(")", 1)[1].split()
+            estado, ppid = resto[0], int(resto[1])
+        except (OSError, IndexError, ValueError):
+            continue
+        if estado != "Z" or ppid != os.getpid():
+            continue
+        try:
+            os.waitpid(pid, os.WNOHANG)
+            colhidos += 1
+        except ChildProcessError:
+            continue
+    return colhidos
+
+
+def _laco_de_colheita() -> None:
+    while True:
+        time.sleep(INTERVALO_COLHEITA)
+        with _EXEC_LOCK:
+            protegidos = {
+                ex.proc.pid
+                for ex in _EXECUCOES.values()
+                if ex.proc is not None and ex.proc.poll() is None
+            }
+        colher_zumbis(protegidos)
+
+
+INTERVALO_COLHEITA = 5.0
+
+
 class Execucao:
     """Um lançamento do Hermes: o processo, o buffer de linhas cruas e os tails."""
 
@@ -78,8 +150,14 @@ class Execucao:
         self.rc: int | None = None
         self._parar = threading.Event()
         self._threads: list[threading.Thread] = []
-        self._manifestos_vistos: set[str] = set()
+        # Última versão emitida de cada manifesto. O Hermes reescreve o manifest.json
+        # enquanto os subagentes andam (status running -> completed); emitir só a
+        # primeira leitura deixava o grafo com o subagente "em andamento" para sempre.
+        self._manifestos_vistos: dict[str, str] = {}
         self._offsets: dict[str, int] = {}
+        # O cache de delegações é do container, não do lançamento: pastas de
+        # lançamentos anteriores continuam lá. Só entra o que foi tocado depois deste.
+        self.inicio = time.time()
 
     # -- buffer -------------------------------------------------------------------
 
@@ -154,11 +232,17 @@ class Execucao:
                 if not pasta.is_dir():
                     continue
                 deleg = pasta.name
+                if not pasta_desta_execucao(pasta, self.inicio):
+                    continue
                 man = ler_manifesto(pasta / "manifest.json")
-                if man is not None and deleg not in self._manifestos_vistos:
-                    self._manifestos_vistos.add(deleg)
+                if man is not None:
                     man.setdefault("delegation_id", deleg)
-                    self._emitir({"fonte": "manifesto", "delegation_id": deleg, "manifest": man})
+                    assinatura = json.dumps(man, sort_keys=True, ensure_ascii=False)
+                    if self._manifestos_vistos.get(deleg) != assinatura:
+                        self._manifestos_vistos[deleg] = assinatura
+                        self._emitir(
+                            {"fonte": "manifesto", "delegation_id": deleg, "manifest": man}
+                        )
                 for log in sorted(pasta.glob("task-*.log")):
                     idx = indice_do_log(log.name)
                     self._ler_novas_linhas(deleg, idx, log)
@@ -305,6 +389,8 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     if not TOKEN:
         raise SystemExit("HERMES_RUNNER_TOKEN não definido: o runner recusa subir sem token")
+    if os.getpid() == 1:
+        threading.Thread(target=_laco_de_colheita, daemon=True).start()
     servidor = ThreadingHTTPServer(("0.0.0.0", PORTA), Handler)  # noqa: S104 — sem porta no host (cai-net)
     print(f"runner do Hermes ao vivo na porta {PORTA}", flush=True)
     servidor.serve_forever()

@@ -286,3 +286,49 @@ def test_runner_ler_manifesto(tmp_path: Path) -> None:
     p.write_text('{"delegation_id": "deleg', encoding="utf-8")
     assert r.ler_manifesto(p) is None
     assert r.ler_manifesto(tmp_path / "nao-existe.json") is None
+
+
+def test_runner_ignora_pasta_de_lancamento_anterior(tmp_path: Path) -> None:
+    import os
+    import time
+
+    r = _carregar_runner()
+    velha = tmp_path / "deleg_velha"
+    velha.mkdir()
+    (velha / "manifest.json").write_text("{}", encoding="utf-8")
+    antigo = time.time() - 3600
+    for p in (velha / "manifest.json", velha):
+        os.utime(p, (antigo, antigo))
+    nova = tmp_path / "deleg_nova"
+    nova.mkdir()
+    inicio = time.time() - 1
+    assert r.pasta_desta_execucao(nova, inicio) is True
+    assert r.pasta_desta_execucao(velha, inicio) is False
+    # a pasta velha volta a contar se um arquivo dela for reescrito agora
+    (velha / "manifest.json").write_text("{}", encoding="utf-8")
+    assert r.pasta_desta_execucao(velha, inicio) is True
+
+
+def test_runner_reemite_o_manifesto_quando_ele_muda(tmp_path: Path, monkeypatch) -> None:
+    # Mutação: emitir só a primeira leitura deixa o subagente "em andamento" no grafo.
+    r = _carregar_runner()
+    monkeypatch.setattr(r, "DIR_DELEGACOES", tmp_path)
+    pasta = tmp_path / "deleg_x"
+    pasta.mkdir()
+    man = {"delegation_id": "deleg_x", "tasks": [{"index": 0, "status": "running"}]}
+    (pasta / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+    ex = r.Execucao("e1")
+    ex._varrer_subagentes()
+    ex._varrer_subagentes()  # sem mudança: não repete
+    man["tasks"][0]["status"] = "completed"
+    (pasta / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+    ex._varrer_subagentes()
+    _, linhas = ex.desde(0)
+    manifestos = [x for x in linhas if x["fonte"] == "manifesto"]
+    assert [m["manifest"]["tasks"][0]["status"] for m in manifestos] == ["running", "completed"]
+
+
+def test_runner_colher_zumbis_nunca_levanta() -> None:
+    r = _carregar_runner()
+    # Fora de um container (sem /proc ou sem órfão nosso) não colhe nada e não levanta.
+    assert r.colher_zumbis(set()) >= 0

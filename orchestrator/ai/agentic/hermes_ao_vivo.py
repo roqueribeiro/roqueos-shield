@@ -73,6 +73,13 @@ def _limpo(texto: Any, teto: int = TETO_DE_TEXTO) -> str:
     return scrub(_fim(str(texto or ""), teto))
 
 
+def _estado_da_tarefa(t: Any) -> str:
+    """Estado do subagente no grafo a partir da entrada do manifesto."""
+    if getattr(t, "failed", False):
+        return "erro"
+    return "concluida" if t.completed else "em_andamento"
+
+
 class AgregadorHermes:
     """Monta o doc ao vivo do Hermes a partir dos eventos e transcripts. Nunca levanta.
 
@@ -368,7 +375,14 @@ class AgregadorHermes:
         ``delegation_id`` no passo, as linhas de transcript roteiam por ele.
         """
         try:
-            passo = self._delegacao_por_id(man.delegation_id) or self.delegacao_aberta()
+            passo = self._delegacao_por_id(man.delegation_id)
+            if passo is None:
+                aberta = self.delegacao_aberta()
+                # Só adota a delegação aberta que ainda não tem id: uma pasta de outra
+                # delegação (de um lançamento anterior, no mesmo cache) não pode
+                # sequestrar a árvore desta.
+                if aberta is not None and not aberta.get("delegation_id"):
+                    passo = aberta
             if passo is None:
                 return
             passo["delegation_id"] = man.delegation_id
@@ -387,7 +401,7 @@ class AgregadorHermes:
                         "tokens": {},
                         "duration_seconds": None,
                         "live_transcript": t.log or None,
-                        "estado": "concluida" if t.completed else "em_andamento",
+                        "estado": _estado_da_tarefa(t),
                         "passos": [],
                     }
                     subagentes.append(alvo)
@@ -401,7 +415,7 @@ class AgregadorHermes:
                     if t.exit_reason:
                         alvo["exit_reason"] = t.exit_reason
                     if t.completed:
-                        alvo["estado"] = "concluida"
+                        alvo["estado"] = _estado_da_tarefa(t)
         except Exception as e:  # noqa: BLE001
             log.warning("hermes.live_manifesto_torto", id=self.id, error=str(e)[:200])
 
@@ -420,7 +434,11 @@ class AgregadorHermes:
         perda aqui é de eco ao vivo, não de registro.
         """
         try:
-            passo = self._delegacao_por_id(delegation_id) or self.delegacao_aberta()
+            passo = self._delegacao_por_id(delegation_id)
+            if passo is None:
+                aberta = self.delegacao_aberta()
+                if aberta is not None and not (delegation_id and aberta.get("delegation_id")):
+                    passo = aberta
             if passo is None:
                 return
             alvo = self._subagente_por_indice(passo["subagentes"], task_index)
