@@ -11,6 +11,27 @@
 # amd64). For arm64, swap the *_amd64 / _x64 release assets for their arm64
 # equivalents.
 
+# ---- nuclei, compilado do fonte da release oficial ---------------------------
+# Em 07/12/2026 a última release do nuclei (3.11.1) saía com go-jose 4.1.4
+# (CVE-2026-116587) e x/net 0.56 (CVE-2026-78661), os dois corrigidos upstream, e com
+# a stdlib do Go anterior à 1.27.4 (CVE-2026-97054). Sem release corrigida, o binário
+# é compilado aqui do MESMO tag oficial, só com essas duas dependências subidas e o
+# Go atual. Cross-compile no BUILDPLATFORM (sem emulação). Quando sair um nuclei com
+# as versões corrigidas, voltar ao download do binário oficial e apagar este estágio.
+FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS nuclei-build
+ARG TARGETARCH
+ARG NUCLEI_VERSION=3.11.1
+# Tag do git pode ser movida; o commit não. O build morre se a tag deixar de apontar
+# para o commit conferido em 07/12/2026.
+ARG NUCLEI_COMMIT=a8c88feb4a1c8e961b7902534ce3af97e9d524a4
+RUN git clone --depth 1 --branch "v${NUCLEI_VERSION}" https://github.com/projectdiscovery/nuclei.git /src \
+    && test "$(git -C /src rev-parse HEAD)" = "${NUCLEI_COMMIT}"
+WORKDIR /src
+RUN go get github.com/go-jose/go-jose/v4@v4.1.6 golang.org/x/net@v0.62.0 \
+    && go mod tidy \
+    && CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH:-amd64}" \
+       go build -trimpath -ldflags "-s -w" -o /out/nuclei ./cmd/nuclei
+
 # ---- scanner CLIs (download once, copy into the final image) ----------------
 FROM debian:bookworm-slim AS tools
 # TARGETARCH vem do buildx: `amd64` ou `arm64`. Ate 2026-08-29 as quatro URLs
@@ -32,6 +53,7 @@ ARG TRIVY_VERSION=0.76.2
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /tools
+COPY --from=nuclei-build /out/nuclei /usr/local/bin/nuclei
 RUN set -eux; \
     ARCH="${TARGETARCH:-amd64}"; \
     case "$ARCH" in \
@@ -39,8 +61,6 @@ RUN set -eux; \
       arm64) GL_ARCH=arm64; TV_ARCH=Linux-ARM64 ;; \
       *) echo "arquitetura sem binario publicado: $ARCH" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL -o nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_${ARCH}.zip" \
-    && unzip -o nuclei.zip nuclei -d /usr/local/bin && rm nuclei.zip; \
     curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${GL_ARCH}.tar.gz" | tar -xz -C /usr/local/bin gitleaks; \
     curl -fsSL "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_${ARCH}.tar.gz" | tar -xz -C /usr/local/bin trufflehog; \
     curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${TV_ARCH}.tar.gz" | tar -xz -C /usr/local/bin trivy; \

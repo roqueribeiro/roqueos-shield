@@ -1,16 +1,17 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
     "python_full_version == '3.14.*' and sys_platform == 'win32' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version == '3.14.*' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
     "python_full_version < '3.14' and sys_platform == 'win32' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version < '3.14' and sys_platform == 'emscripten' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
     "python_full_version < '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing'",
@@ -256,7 +257,7 @@ version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "idna" },
-    { name = "typing-extensions", marker = "python_full_version < '3.15' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "typing-extensions", marker = "python_full_version < '3.15'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz", hash = "sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb", size = 310971, upload-time = "2026-11-01T11:20:07.282Z" }
 wheels = [
@@ -799,7 +800,7 @@ wheels = [
 
 [[package]]
 name = "cai-orchestrator"
-version = "0.7.12"
+version = "0.7.13"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
@@ -969,7 +970,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "implementation_name != 'PyPy' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -1157,14 +1158,12 @@ name = "click"
 version = "8.4.2"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
-    { name = "colorama", marker = "(sys_platform == 'win32' and extra == 'extra-16-cai-orchestrator-dev') or (sys_platform == 'win32' and extra == 'extra-16-cai-orchestrator-sast') or (sys_platform == 'win32' and extra != 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "colorama", marker = "(sys_platform == 'win32' and extra != 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/76/d4/81420972a676e8ffea40450d8c8c92943e7218a78fe9b64359836cc9876b/click-8.4.2.tar.gz", hash = "sha256:9a6cea6e60b17ebe0a44c5cc636d94f09bd66142c1cd7d8b4cd731c4917a15f6", size = 338000, upload-time = "2026-06-24T17:45:15.148Z" }
 wheels = [
@@ -1338,7 +1337,7 @@ name = "cryptography"
 version = "50.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cffi", marker = "platform_python_implementation != 'PyPy' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "cffi", marker = "platform_python_implementation != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9d/af/182eb91b0df3fe75c4d9f26fe70684569566745f6ba7e5c9c73a862c5252/cryptography-50.0.2.tar.gz", hash = "sha256:7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5", size = 880623, upload-time = "2026-09-30T15:30:04.884Z" }
 wheels = [
@@ -1478,11 +1477,9 @@ name = "exceptiongroup"
 version = "1.2.2"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/09/35/2495c4ac46b980e4ca1f6ad6db102322ef3ad2410b79fdde159a4b0f3b92/exceptiongroup-1.2.2.tar.gz", hash = "sha256:47c2edf7c6738fafb49fd34290706d1a1a2f4d1c6df275526b62cbb4aa5393cc", size = 28883, upload-time = "2024-07-12T22:26:00.161Z" }
 wheels = [
@@ -1526,11 +1523,9 @@ name = "fastapi"
 version = "0.141.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "annotated-doc", marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
@@ -1659,11 +1654,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "3.32.7"
+version = "4.3.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0f/59/e19834834cb01a32febfbb0f8a23a9088088f5d45991824ff2bc3b5e8acb/filelock-3.32.7.tar.gz", hash = "sha256:37b8a3d9811b0f9aef7e5ec5c71bb320de52df51e6ca9bcd6f5ad81187660da7", size = 225154, upload-time = "2026-09-16T00:24:20.907Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/40/b8/a74f3f881abc18a1c5a79db682eeaef2913703dc9c1b7abb39b880285f5b/filelock-4.3.3.tar.gz", hash = "sha256:91d2427a74e2a5e78a1c94fc348dc8803b5f3f64dc5d6e6bab10bad29278650f", size = 746439, upload-time = "2026-12-04T18:20:48.789Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/df/31098c5aeb4d966b553641472bd55fcf5fdfac953549894b8a765ba44e91/filelock-3.32.7-py3-none-any.whl", hash = "sha256:65ff0d0190ea42038b32bda4b77834fb05be2cad4c5b9b01aa4dfb3614536e52", size = 100157, upload-time = "2026-09-16T00:24:19.543Z" },
+    { url = "https://files.pythonhosted.org/packages/89/27/26e0ff3ad56081f0b33527ca308ff7ca75bbb6783013f63ba4f1f6cfa894/filelock-4.3.3-py3-none-any.whl", hash = "sha256:a03c1dac54ffe24bd0e8478b37aa19d8f89186a9ccc90e2acac88ad809deb3b3", size = 245561, upload-time = "2026-12-04T18:20:47.249Z" },
 ]
 
 [[package]]
@@ -1722,8 +1717,8 @@ wheels = [
 
 [package.optional-dependencies]
 woff = [
-    { name = "brotli", marker = "platform_python_implementation == 'CPython' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
-    { name = "brotlicffi", marker = "platform_python_implementation != 'CPython' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "brotli", marker = "platform_python_implementation == 'CPython'" },
+    { name = "brotlicffi", marker = "platform_python_implementation != 'CPython'" },
     { name = "zopfli" },
 ]
 
@@ -2167,8 +2162,8 @@ name = "httpcore2"
 version = "2.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "h11", marker = "sys_platform != 'emscripten' or extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
-    { name = "truststore", marker = "sys_platform != 'emscripten' or extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
+    { name = "h11" },
+    { name = "truststore" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/c0/61/afa9d6b7452f9eca73f73d45324eb0bb52f098fd5e6049bf6b8263be9b4e/httpcore2-2.16.0.tar.gz", hash = "sha256:c72cd0413563b17e1cd8354677dff887466f8ec2551679759e93126534428643", size = 69886, upload-time = "2026-10-21T07:09:45.31Z" }
 wheels = [
@@ -2282,11 +2277,11 @@ name = "httpx2"
 version = "2.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "anyio", marker = "sys_platform != 'emscripten' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
-    { name = "httpcore2", marker = "sys_platform != 'emscripten' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
-    { name = "httpx2-jsfetch", marker = "sys_platform == 'emscripten' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "anyio", marker = "sys_platform != 'emscripten'" },
+    { name = "httpcore2", marker = "sys_platform != 'emscripten'" },
+    { name = "httpx2-jsfetch", marker = "sys_platform == 'emscripten'" },
     { name = "idna" },
-    { name = "truststore", marker = "sys_platform != 'emscripten' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "truststore", marker = "sys_platform != 'emscripten'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/43/73/5ca2cedf5e4e50423d1c258877865a6b62793633b561c58499f8aeb33b7e/httpx2-2.16.0.tar.gz", hash = "sha256:0d54c98128e8f2ff7fbbde0fca8c359e5f032edeaaaac443cdb7f31f685bcd7f", size = 103116, upload-time = "2026-10-21T07:09:46.348Z" }
 wheels = [
@@ -2316,7 +2311,7 @@ dependencies = [
     { name = "click", version = "8.5.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-16-cai-orchestrator-tracing'" },
     { name = "filelock" },
     { name = "fsspec" },
-    { name = "hf-xet", marker = "platform_machine == 'AMD64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "hf-xet", marker = "platform_machine == 'AMD64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'" },
     { name = "httpx" },
     { name = "packaging" },
     { name = "pyyaml" },
@@ -2351,11 +2346,9 @@ name = "importlib-metadata"
 version = "8.7.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "zipp", marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
@@ -2548,11 +2541,9 @@ name = "jsonschema"
 version = "4.25.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "attrs", marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
@@ -2718,15 +2709,16 @@ wheels = [
 
 [[package]]
 name = "litellm"
-version = "1.108.1"
+version = "1.109.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
+    { name = "anyio" },
     { name = "boto3" },
     { name = "certifi" },
     { name = "click", version = "8.4.2", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
     { name = "click", version = "8.5.0", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-16-cai-orchestrator-tracing'" },
-    { name = "fastuuid" },
+    { name = "fastuuid", marker = "python_full_version < '3.15'" },
     { name = "filelock" },
     { name = "httpx", extra = ["http2"] },
     { name = "huggingface-hub" },
@@ -2745,15 +2737,15 @@ dependencies = [
     { name = "tokenizers" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/15/ca/116c69ba346b7a2dff9781c4c1b3b1d0f4d4af9e34d4769598ca2ca1e516/litellm-1.108.1.tar.gz", hash = "sha256:41ab58a9ecf985a7b0819010bf6cb4d438d7cc603ad3b9197c0b0d95f340eb33", size = 21434771, upload-time = "2026-11-05T23:37:28.017Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/11/5f/b13d8b4eae980e95f3a6cd8f54bea2a1de6291eec8de3a48c948b6fdf5fa/litellm-1.109.5.tar.gz", hash = "sha256:c3b067f25ddf78262beb5a69d7e71cd45ade72fccf4fc205265f484fda61ca0b", size = 25597220, upload-time = "2026-11-25T00:58:55.2Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/f3/21103bf3106d0176dee794d492e7ed770837df5ee2d5134a85301bb411e5/litellm-1.108.1-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:cffb9e312baa9f229bdfb94df75c99a321a594e23ec1b26214bc10d5f8e5a23b", size = 35849549, upload-time = "2026-11-05T23:37:04.948Z" },
-    { url = "https://files.pythonhosted.org/packages/e1/e8/2ab0bd9ee77ccc4bda80bd90f1d52ebb9cda3b815997efecd7c936ff2a0f/litellm-1.108.1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:8a8507ed39771c6414cc5a2f738ea9d86e761d75d2dc1522ab1dd0ba8b529c78", size = 34957626, upload-time = "2026-11-05T23:37:08.811Z" },
-    { url = "https://files.pythonhosted.org/packages/e6/80/e48c07dcba2de791fb4163994b02980cdc17b7d8497edbd26764120180a4/litellm-1.108.1-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:f1c0778238800a69f7823f80b0a3e5cbb20c8d666824b3602c4ac7ba3a1be405", size = 35461260, upload-time = "2026-11-05T23:37:12.052Z" },
-    { url = "https://files.pythonhosted.org/packages/48/c4/4d1b49542eaaef270a29687400c96fea3d77ca0e8a079dcd276f0d18c4ac/litellm-1.108.1-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:2ed820d6be139119823baab07aa6e13b798c485c291c7c1a1aa3d97a327011d0", size = 36328209, upload-time = "2026-11-05T23:37:15.346Z" },
-    { url = "https://files.pythonhosted.org/packages/00/b8/61b6bb058ec7f4f9c532fff252f27f8e13f1324b61d6329ceae988549a67/litellm-1.108.1-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:8c110e4d22893f9c88049ce5315a792ed33b086c00b42c656949874b704ca223", size = 35590283, upload-time = "2026-11-05T23:37:18.452Z" },
-    { url = "https://files.pythonhosted.org/packages/5d/5f/b3835a623f5053a31c610c6f19f7d74639bdbde0a8b8df2b07ab0cd9e397/litellm-1.108.1-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:a4a678a24efc0f2eb69ed2d646036ae69d5c13d101de8dff0c4800be55665509", size = 36392879, upload-time = "2026-11-05T23:37:21.486Z" },
-    { url = "https://files.pythonhosted.org/packages/41/1f/d77061209b7301b2b003625be358907c124b14e01859d72e06d1c157aeaf/litellm-1.108.1-cp310-abi3-win_amd64.whl", hash = "sha256:6da14fc3d051ab35fbbecfbb3b709205dc6621caecaa27579d69a407f30d3766", size = 36999675, upload-time = "2026-11-05T23:37:24.471Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/c1/6e34bd57ac30ebc5738571b0d6278a19983c54a12fdab323b611d39a0ac6/litellm-1.109.5-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:260aed85856288093f626984143dc4d69da577c8de3e3c8bb91b36ea3b99ac2d", size = 40585431, upload-time = "2026-11-25T00:58:31.126Z" },
+    { url = "https://files.pythonhosted.org/packages/82/04/45eb0bdd6963345d07d5c7aa618fe5bf2ade342cd045d5156d58e6eeb0da/litellm-1.109.5-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:2334ce8ec7aaa2bea0d7a30b4bebc94ed0c0dbf03ae8950107bd6c0e7fd2b7e6", size = 39917882, upload-time = "2026-11-25T00:58:34.53Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/ad/5f5733e6820f6a1960c20ab05eb4050a690f4e87b1cb2ca2f75669810001/litellm-1.109.5-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:ed57ff4648c45970e0c80573f9177064bad09fa0f11d296a06d10f97fccb4a80", size = 40481529, upload-time = "2026-11-25T00:58:38.225Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/30/02eb1d35d328c1018f3cea7317e9ad730e514d81c16f1aaab4a316d0c3a8/litellm-1.109.5-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:45de355b982abf32910c2311729aaa9b1fece73be81488ee9319a1bcdf6b41ce", size = 41109070, upload-time = "2026-11-25T00:58:41.252Z" },
+    { url = "https://files.pythonhosted.org/packages/22/42/152601bdee8f4039ea3f7a3f4048fe18ce8e2ba62aaf873bfdc044acca91/litellm-1.109.5-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:2c2b8dab09a20c24908df95a937ffd271fbd41c20b143068c07681e97cf194b6", size = 40579374, upload-time = "2026-11-25T00:58:44.61Z" },
+    { url = "https://files.pythonhosted.org/packages/65/db/f72967cb22ed0e1141a1d92247f801ce2d179db28719ffee8dd71020ce01/litellm-1.109.5-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:6f062404b4555331392ee9737dff316324e9d26df9992bfb6cb83bd99bd60917", size = 41265536, upload-time = "2026-11-25T00:58:48.168Z" },
+    { url = "https://files.pythonhosted.org/packages/65/51/0723e8286c4fc90317b735c0bdaffaeb82c988ee5fb48247b75e57a6d8e0/litellm-1.109.5-cp310-abi3-win_amd64.whl", hash = "sha256:a6e3177c9939651ec8694c3b81800b7cedef59145ecb0a8c9500be2cb216f698", size = 41982879, upload-time = "2026-11-25T00:58:52.039Z" },
 ]
 
 [[package]]
@@ -2984,11 +2976,9 @@ name = "mcp"
 version = "1.29.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "anyio" },
@@ -3401,11 +3391,9 @@ name = "opentelemetry-api"
 version = "1.37.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "importlib-metadata", version = "8.7.1", source = { registry = "https://pypi.org/simple" }, marker = "extra == 'extra-16-cai-orchestrator-dev' or extra == 'extra-16-cai-orchestrator-sast' or extra != 'extra-16-cai-orchestrator-tracing'" },
@@ -3486,11 +3474,9 @@ name = "opentelemetry-exporter-otlp-proto-common"
 version = "1.37.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "opentelemetry-proto", version = "1.37.0", source = { registry = "https://pypi.org/simple" } },
@@ -3547,11 +3533,9 @@ name = "opentelemetry-exporter-otlp-proto-http"
 version = "1.37.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "googleapis-common-protos" },
@@ -3603,11 +3587,9 @@ name = "opentelemetry-instrumentation"
 version = "0.58b0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "opentelemetry-api", version = "1.37.0", source = { registry = "https://pypi.org/simple" } },
@@ -3680,11 +3662,9 @@ name = "opentelemetry-proto"
 version = "1.37.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "protobuf", version = "6.33.6", source = { registry = "https://pypi.org/simple" } },
@@ -3722,11 +3702,9 @@ name = "opentelemetry-sdk"
 version = "1.37.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "opentelemetry-api", version = "1.37.0", source = { registry = "https://pypi.org/simple" } },
@@ -3768,11 +3746,9 @@ name = "opentelemetry-semantic-conventions"
 version = "0.58b0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 dependencies = [
     { name = "opentelemetry-api", version = "1.37.0", source = { registry = "https://pypi.org/simple" } },
@@ -4160,11 +4136,9 @@ name = "protobuf"
 version = "6.33.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/66/70/e908e9c5e52ef7c3a6c7902c9dfbb34c7e29c25d2f81ade3856445fd5c94/protobuf-6.33.6.tar.gz", hash = "sha256:a6768d25248312c297558af96a9f9c929e8c4cee0659cb07e780731095f38135", size = 444531, upload-time = "2026-03-18T19:05:00.988Z" }
 wheels = [
@@ -4663,7 +4637,7 @@ name = "pynacl"
 version = "1.6.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cffi", marker = "platform_python_implementation != 'PyPy' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "cffi", marker = "platform_python_implementation != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/d9/9a/4019b524b03a13438637b11538c82781a5eda427394380381af8f04f467a/pynacl-1.6.2.tar.gz", hash = "sha256:018494d6d696ae03c7e656e5e74cdfd8ea1326962cc401bcf018f1ed8436811c", size = 3511692, upload-time = "2026-01-01T17:48:10.851Z" }
 wheels = [
@@ -4811,11 +4785,9 @@ name = "pywin32"
 version = "311"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a5/be/3fd5de0979fcb3994bfee0d65ed8ca9506a8a1260651b86174f6a86f52b3/pywin32-311-cp313-cp313-win32.whl", hash = "sha256:f95ba5a847cba10dd8c4d8fefa9f2a6cf283b8b88ed6178fa8a6c1ab16054d0d", size = 8705700, upload-time = "2025-07-14T20:13:26.471Z" },
@@ -5633,7 +5605,7 @@ name = "tqdm"
 version = "4.70.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/0d/ea/b2a5bd54b28a324dae8211928b2d730b6547500342c7e6c6dea08bd0a485/tqdm-4.70.1.tar.gz", hash = "sha256:cefd0eca11b2a37a3aee776544d4f4ae913f02688135b5556b8788dfa474afc4", size = 171846, upload-time = "2026-09-11T07:25:16.601Z" }
 wheels = [
@@ -5655,7 +5627,7 @@ version = "0.28.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
     { name = "rich" },
     { name = "shellingham" },
 ]
@@ -5749,7 +5721,7 @@ standard = [
     { name = "httptools" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "uvloop", marker = "(platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32') or (platform_python_implementation == 'PyPy' and extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (platform_python_implementation == 'PyPy' and extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing') or (sys_platform == 'cygwin' and extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (sys_platform == 'cygwin' and extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing') or (sys_platform == 'win32' and extra == 'extra-16-cai-orchestrator-dev' and extra == 'extra-16-cai-orchestrator-tracing') or (sys_platform == 'win32' and extra == 'extra-16-cai-orchestrator-sast' and extra == 'extra-16-cai-orchestrator-tracing')" },
+    { name = "uvloop", marker = "platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'" },
     { name = "watchfiles" },
     { name = "websockets" },
 ]
@@ -5985,11 +5957,9 @@ name = "wrapt"
 version = "1.17.3"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.15' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version == '3.14.*' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version >= '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra == 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
-    "python_full_version < '3.14' and extra != 'extra-16-cai-orchestrator-dev' and extra != 'extra-16-cai-orchestrator-tracing'",
+    "python_full_version >= '3.15'",
+    "python_full_version == '3.14.*'",
+    "python_full_version < '3.14'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/95/8f/aeb76c5b46e273670962298c23e7ddde79916cb74db802131d49a85e4b7d/wrapt-1.17.3.tar.gz", hash = "sha256:f66eb08feaa410fe4eebd17f2a2c8e2e46d3476e9f8c783daa8e09e0faa666d0", size = 55547, upload-time = "2025-08-12T05:53:21.714Z" }
 wheels = [
