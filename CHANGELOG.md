@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.12] - 2026-12-07
+
+### Added
+
+- **O motor Hermes passa a rodar de verdade na investigação ao vivo.** As peças do Hermes (parser, agregador, launcher, runner) já estavam na 0.7.11, mas nenhum fluxo real as chamava: a investigação rodava sempre no loop próprio (litellm). Agora `investigate_finding` (`orchestrator/ai/agentic/cai_expert.py`) roteia para o motor Hermes quando o runner está configurado (`HERMES_RUNNER_URL`/`HERMES_RUNNER_TOKEN`), há endpoint OpenAI-compatível (`LLM_API_BASE`) e o alvo é de rede — e é aí que a árvore de subagentes aparece no grafo ao vivo. A trava de escopo é a porta de entrada: alvo fora da allowlist levanta `AlvoForaDoEscopo` antes de o runner ser contatado, e isso é uma recusa que sobe (não cai para outro motor); só o runner indisponível degrada para o loop próprio. Testes em `tests/unit/test_hermes_motor_investigacao.py`.
+- **`scripts/release-docker.sh --operador` publica a imagem do operador.** Publica `roqueribeiro1988/roqueos-shield-operador:vX.Y.Z` (kali-toolbox: Kali + Hermes + runner), amd64, Trivy em modo relatório (um toolbox ofensivo tem CVE de propósito e o que o segura é o perímetro, não o Trivy), e nunca move `:latest`. É o que a stack de produção precisa para subir o container do operador.
+
 ## [0.7.11] - 2026-12-06
 
 ### Added
