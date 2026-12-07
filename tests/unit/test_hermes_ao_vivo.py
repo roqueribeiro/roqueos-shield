@@ -423,3 +423,52 @@ def test_manifesto_de_outra_delegacao_nao_sequestra_a_aberta():
     # e a linha de transcript da pasta velha também não entra na árvore desta
     agg.linha_subagente(0, parse_linha_transcript(TRANSCRITO[2]), delegation_id="deleg_velha")
     assert passo["subagentes"][0]["passos"] == []
+
+
+# --- 07/12/2026, produção: o Hermes recusou a delegação (limite de filhos) -------------
+
+_RECUSA = (
+    "Delegation budget for this one-shot run is exhausted (0/2 subagents used; "
+    "delegation.oneshot_max_children). Do the remaining work yourself in this session."
+)
+
+
+def test_delegacao_recusada_mostra_o_motivo_e_fecha_os_subagentes():
+    # Mutação: sem isto o grafo dizia só "erro", sem motivo, e os subagentes que
+    # nunca rodaram ficavam "em andamento" para sempre.
+    agg = _agg()
+    agg.evento(parse_linha_stream(LINHA_TOOL_USE))
+    linha = json.dumps(
+        {
+            "type": "tool_result",
+            "name": "delegate_task",
+            "tool_call_id": "5f86861b-d607-436a-af16-93e9e5b90fa4",
+            "output": json.dumps({"error": _RECUSA}),
+            "duration_ms": 12,
+            "is_error": True,
+            "timestamp": 1796534705738,
+        }
+    )
+    agg.evento(parse_linha_stream(linha))
+    passo = agg.passos[0]
+    assert passo["estado"] == "erro"
+    assert "oneshot_max_children" in passo["erro"]
+    assert [s["estado"] for s in passo["subagentes"]] == ["erro"]
+
+
+def test_delegacao_recusada_sem_is_error_tambem_conta_como_erro():
+    agg = _agg()
+    agg.evento(parse_linha_stream(LINHA_TOOL_USE))
+    linha = json.dumps(
+        {
+            "type": "tool_result",
+            "name": "delegate_task",
+            "tool_call_id": "5f86861b-d607-436a-af16-93e9e5b90fa4",
+            "output": json.dumps({"error": _RECUSA}),
+            "is_error": False,
+        }
+    )
+    agg.evento(parse_linha_stream(linha))
+    passo = agg.passos[0]
+    assert passo["estado"] == "erro"
+    assert "oneshot_max_children" in passo["erro"]

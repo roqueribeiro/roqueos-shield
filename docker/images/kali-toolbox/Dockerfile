@@ -117,6 +117,13 @@ RUN set -eux; \
     test "$(git -C /opt/hermes rev-parse HEAD)" = "${HERMES_COMMIT}"; \
     cd /opt/hermes && ./setup-hermes.sh </dev/null; \
     "$HOME/.local/bin/hermes" --version
+# Numa execução one-shot (`hermes -z`, o modo do runner) o Hermes limita a delegação a
+# `delegation.oneshot_max_children` filhos, 2 por padrão, e RECUSA a delegação inteira
+# quando o agente pede mais: em produção, um pedido de três frentes virou zero
+# subagentes. Quatro cobre as investigações que o orchestrator pede; o teto de
+# profundidade (`max_spawn_depth: 1`) continua o do Hermes.
+RUN "$HOME/.local/bin/hermes" config set delegation.oneshot_max_children 4 \
+    && test "$("$HOME/.local/bin/hermes" config get delegation.oneshot_max_children)" = 4
 USER root
 RUN ln -s /home/agente/.local/bin/hermes /usr/local/bin/hermes && hermes --version
 
