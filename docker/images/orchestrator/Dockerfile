@@ -21,7 +21,11 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS nuclei-build
 ARG TARGETARCH
 ARG NUCLEI_VERSION=3.11.1
-RUN git clone --depth 1 --branch "v${NUCLEI_VERSION}" https://github.com/projectdiscovery/nuclei.git /src
+# Tag do git pode ser movida; o commit não. O build morre se a tag deixar de apontar
+# para o commit conferido em 07/12/2026.
+ARG NUCLEI_COMMIT=a8c88feb4a1c8e961b7902534ce3af97e9d524a4
+RUN git clone --depth 1 --branch "v${NUCLEI_VERSION}" https://github.com/projectdiscovery/nuclei.git /src \
+    && test "$(git -C /src rev-parse HEAD)" = "${NUCLEI_COMMIT}"
 WORKDIR /src
 RUN go get github.com/go-jose/go-jose/v4@v4.1.6 golang.org/x/net@v0.62.0 \
     && go mod tidy \
