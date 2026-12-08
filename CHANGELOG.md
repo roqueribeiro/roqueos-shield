@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Credencial recusada para a triagem no primeiro lote.** Com a chave errada, cada lote ia ao gateway e voltava em 0,1 s com o mesmo 401: no RoqueOS, em 08/12/2026, foram 54 cartões vermelhos de "LiteLLM Virtual Key expected" numa varredura só. Agora o primeiro `AuthenticationError`/`PermissionDeniedError` corta os lotes que ainda não saíram, os achados recebem a triagem determinística com o motivo, e o motivo e o cartão do "Modelo ao vivo" dizem o que fazer (configurar a chave da conexão de IA; no LiteLLM, uma chave virtual `sk-`). Erro passageiro (timeout, 5xx) segue sem interromper. Teste de mutação em `tests/unit/test_triagem_credencial_recusada.py`: sem o corte, 54 chamadas em vez de 1.
+
 ## [0.7.16] - 2026-12-07
 
 ### Fixed
