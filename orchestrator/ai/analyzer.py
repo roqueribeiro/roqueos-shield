@@ -161,11 +161,18 @@ async def triage_batch(
     log.info("ai.triage_concurrency", lotes=total_de_lotes, teto=teto)
 
     limite = asyncio.Semaphore(teto)
+    # Credencial recusada não melhora no lote seguinte. Sem este corte, 54 lotes iam ao
+    # gateway, cada um falhava em 0,1 s com o mesmo 401 e a tela enchia de cartão
+    # vermelho (shield do RoqueOS, 08/12/2026). O primeiro 401 para os que ainda não
+    # saíram; os achados deles recebem a triagem determinística com o motivo.
+    interrompida: list[str] = []
 
     async def um_lote(i: int) -> dict[str, dict[str, Any]]:
         batch = eligible[i : i + batch_size]
         lote = i // batch_size + 1
         async with limite:
+            if interrompida:
+                return {}
             return await _triar_lote(
                 batch,
                 lote=lote,
@@ -174,6 +181,7 @@ async def triage_batch(
                 used_model=used_model,
                 scan_id=scan_id,
                 falhas=falhas,
+                interrompida=interrompida,
             )
 
     for parcial in await asyncio.gather(*(um_lote(i) for i in range(0, len(eligible), batch_size))):
@@ -203,7 +211,13 @@ async def triage_batch(
             por_ia -= 1
             sem_ia.append(f)
 
-    motivo = falhas[0] if falhas else "a IA não devolveu triagem para estes achados"
+    motivo = (
+        interrompida[0]
+        if interrompida
+        else falhas[0]
+        if falhas
+        else "a IA não devolveu triagem para estes achados"
+    )
     for f in sem_ia:
         f.ai_triage = _triagem_deterministica(f, motivo)
     if sem_ia:
@@ -230,6 +244,7 @@ async def _triar_lote(
     used_model: str,
     scan_id: Any,
     falhas: list[str],
+    interrompida: list[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Um lote ao modelo. Falha vai para `falhas` e o lote volta vazio: os achados dele
     recebem a triagem determinística com o motivo, nunca somem."""
@@ -279,6 +294,15 @@ async def _triar_lote(
             scan_id=str(scan_id) if scan_id else None,
         )
         falhas.append(str(e).splitlines()[0][:200])
+        orientacao = ao_vivo.orientacao_de_credencial(e)
+        if orientacao and interrompida is not None and not interrompida:
+            interrompida.append(orientacao)
+            log.error(
+                "ai.triage_stopped_bad_credential",
+                batch=lote,
+                lotes=total_de_lotes,
+                scan_id=str(scan_id) if scan_id else None,
+            )
         return {}
     casados = _reconciliar(batch, response.get("triages") or [])
     if scan_id is not None:

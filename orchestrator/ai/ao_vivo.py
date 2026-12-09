@@ -216,6 +216,34 @@ def _delta(chunk: Any) -> tuple[str, str]:
     return str(conteudo), str(raciocinio)
 
 
+_ERROS_DE_CREDENCIAL = frozenset({"AuthenticationError", "PermissionDeniedError"})
+
+
+def orientacao_de_credencial(e: BaseException) -> str | None:
+    """Se o erro é credencial recusada, o que dizer a quem lê. Senão, None.
+
+    401/403 do provedor não passa trocando de lote nem de modelo: é configuração. O
+    LiteLLM Proxy (gateway das DGX) tem um caso próprio, a chave que não é chave
+    virtual ("LiteLLM Virtual Key expected ... start with 'sk-'"): a chave vazia vira o
+    `lm-studio` de reserva do gateway, que o LM Studio aceita e o LiteLLM recusa.
+    """
+    # Pelo nome da classe, e não por isinstance: importar o litellm aqui, antes do
+    # gateway, faria ele baixar o mapa de custo no boot (ver gateway.py).
+    if type(e).__name__ not in _ERROS_DE_CREDENCIAL:
+        return None
+    texto = str(e)
+    if "Virtual Key expected" in texto:
+        return (
+            "o gateway LiteLLM recusou a chave: ele espera uma chave virtual que começa "
+            "com sk-. Configure a chave da conexão de IA (LLM_API_KEY) e rode a análise "
+            "de novo"
+        )
+    return (
+        "o provedor de IA recusou a credencial (401/403). Confira a chave da conexão de "
+        "IA (LLM_API_KEY ou a chave do provedor) e rode a análise de novo"
+    )
+
+
 class ChamadaAoVivo:
     """Uma chamada ao modelo, publicada enquanto acontece. Nunca levanta."""
 
@@ -311,4 +339,8 @@ class ChamadaAoVivo:
     async def falhar(self, erro: BaseException) -> None:
         self._estado = "falhou"
         self._erro = f"{type(erro).__name__}: {erro}"[:500]
+        # Credencial recusada: o cartão diz o que fazer, não só o que o gateway disse.
+        orientacao = orientacao_de_credencial(erro)
+        if orientacao:
+            self._erro = f"{self._erro}\n\n{orientacao[0].upper()}{orientacao[1:]}."
         await self._enviar()
