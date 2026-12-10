@@ -50,17 +50,17 @@ On macOS, Linux or Windows WSL, with Docker running, one command brings up the s
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh \
-  | ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-... sh -s -- --lab
+  | ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1 sh -s -- --lab
 ```
 
-With a local model (LM Studio, Ollama, vLLM, LiteLLM), give its address instead of a cloud key: `ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1`. Without any of the three, plain `curl ... | sh` also works and you choose the model later in **Settings > AI**.
+That is a local model (LM Studio, Ollama, vLLM, LiteLLM): the findings never leave your network and there is no per-token bill. With a cloud model, give the provider's key instead of the address: `ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-...`. Without a model, plain `curl ... | sh` also works and you choose the model later in **Settings > AI**.
 
 It checks Docker and its memory, starts the container, waits until it is healthy, opens your browser with the first-run code already filled in and ends with the two addresses to open:
 
 ```text
   On this computer:      http://localhost:8080
   On the network:        http://192.168.1.20:8080
-  AI model:              anthropic/claude-sonnet-4-6
+  AI model:              qwen3.6-35b (http://host.docker.internal:1234)
   Lab:                   Juice Shop authorized as a target: http://juice-shop:3000
 ```
 
@@ -151,6 +151,7 @@ There is no compatibility promise between minor versions yet.
 
 - **The Hermes engine has no network perimeter yet.** Scope is checked once, before launch; after that nothing stops it from reaching another host, and the model key enters the operator container. Turn it on only where every live investigation may act on the target. Full list: [HERMES.md §8](docs/HERMES.md#8-known-limits).
 - **The leash is defense in depth, not a sandbox.** Turn on `AGENT_LIVE_EXECUTION` only in an isolated environment.
+- **The installer puts the screen on your network by default**, as plain HTTP behind the login, so a phone or a colleague can open it. On a network that is not yours, pass `--local` to keep it on `127.0.0.1`.
 - **Inside the standalone container every process runs as the same user**: isolation between engine, ZAP and Redis is per process ([SECURITY.md](SECURITY.md)).
 - **The CLI help and the API's error messages are in Portuguese.** The UI and the documentation are in English and Brazilian Portuguese.
 - **Nuclei is the slow step**: about 8 minutes on Juice Shop. **DAST is weak behind a login** and on JSON endpoints, as the Juice Shop numbers show.

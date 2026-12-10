@@ -50,17 +50,17 @@ No macOS, no Linux ou no Windows com WSL, com o Docker rodando, um comando sobe 
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh \
-  | ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-... sh -s -- --lab
+  | ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1 sh -s -- --lab
 ```
 
-Com um modelo local (LM Studio, Ollama, vLLM, LiteLLM), passe o endereço dele no lugar da chave de nuvem: `ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1`. Sem nenhuma das três, o `curl ... | sh` puro também funciona e o modelo se escolhe depois em **Configurações > IA**.
+Esse é um modelo local (LM Studio, Ollama, vLLM, LiteLLM): os achados não saem da sua rede e não há conta por token. Com um modelo de nuvem, passe a chave do provedor no lugar do endereço: `ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-...`. Sem modelo, o `curl ... | sh` puro também funciona e o modelo se escolhe depois em **Configurações > IA**.
 
 Ele confere o Docker e a memória dele, sobe o container, espera ficar saudável, abre o navegador com o código de primeiro uso já preenchido e termina com os dois endereços para abrir:
 
 ```text
   Neste computador:      http://localhost:8080
   Na rede:               http://192.168.1.20:8080
-  Modelo de IA:          anthropic/claude-sonnet-4-6
+  Modelo de IA:          qwen3.6-35b (http://host.docker.internal:1234)
   Laboratório:           Juice Shop liberado como alvo: http://juice-shop:3000
 ```
 
@@ -151,6 +151,7 @@ Ainda não há promessa de compatibilidade entre versões menores.
 
 - **O motor Hermes ainda não tem perímetro de rede.** O escopo é conferido uma vez, antes do lançamento; depois disso nada impede que ele alcance outro host, e a chave do modelo entra no container operador. Ligue só onde toda investigação ao vivo pode agir sobre o alvo. Lista completa: [HERMES.md §8](docs/pt-BR/HERMES.md#8-limites-conhecidos).
 - **A coleira é defesa em profundidade, não sandbox.** Ligue o `AGENT_LIVE_EXECUTION` só num ambiente isolado.
+- **O instalador põe a tela na sua rede por padrão**, em HTTP puro atrás do login, para um celular ou um colega abrirem. Numa rede que não é sua, passe `--local` para ficar em `127.0.0.1`.
 - **Dentro do container standalone todos os processos rodam com o mesmo usuário**: o isolamento entre motor, ZAP e Redis é por processo ([SECURITY.md](SECURITY.md)).
 - **A ajuda da CLI e as mensagens de erro da API estão em português.** A tela e a documentação estão em inglês e em português do Brasil.
 - **O Nuclei é o passo lento**: uns 8 minutos no Juice Shop. **O DAST é fraco atrás de login** e em endpoint JSON, como mostram os números do Juice Shop.
