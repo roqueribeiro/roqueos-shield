@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.21] - 2026-12-10
+
+### Changed
+
+- **`POST /investigate/{id}` responde 202 e a investigação roda em segundo plano.** No RoqueOS, a investigação do modo invasor (o Hermes explorando, pivotando e delegando a subagentes) passava de dois minutos e o proxy do roqueos-server desistia antes do fim: a tela dizia "a investigação não começou" com o motor ainda rodando. A rota agora valida, audita `investigate.run` e responde na hora (`estado: aceita`, `acompanhar`); a tela segue pelo documento ao vivo (`GET /ui/api/findings/{id}/agent-live`). A trilha `investigate.commands` e a linha em `exploitations` são gravadas ao fim. Se a execução morrer, o documento fecha como `falhou` com o erro e a falha vai para a trilha como `investigate.failed` (contrato do silêncio). `?aguardar=true` mantém o 200 bloqueante para scripts (o `scripts/placar_agentes.py` passa a usá-lo). Limite: a tarefa vive no processo da API; reiniciar a API no meio perde a execução.
+
+### Added
+
+- **Campo de instruções na investigação.** A tela ganha "Instruções para o agente", com três pontos de partida prontos (delegar a subagentes, pivotar até onde der, provar impacto em dados), nascendo preenchido com a delegação: sem pedir, o Hermes resolve achado simples sozinho e o grafo fica sem subagentes. 10 idiomas. O mesmo campo foi para o RoqueOS (roqueos-front PR 393).
+
 ## [0.7.20] - 2026-12-10
 
 ### Fixed

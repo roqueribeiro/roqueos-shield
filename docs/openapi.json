@@ -1223,6 +1223,36 @@
         "title": "IaOut",
         "type": "object"
       },
+      "InvestigationAccepted": {
+        "description": "Resposta do ``POST /investigate/{id}`` sem ``aguardar``: a investigação começou.\n\nO andamento e o resultado saem do documento ao vivo\n(``GET /ui/api/findings/{id}/agent-live``); o que a exploração alcançou fica em\n``exploitations`` e no laudo.",
+        "properties": {
+          "acompanhar": {
+            "title": "Acompanhar",
+            "type": "string"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "estado": {
+            "default": "aceita",
+            "title": "Estado",
+            "type": "string"
+          },
+          "finding_id": {
+            "format": "uuid",
+            "title": "Finding Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "dry_run",
+          "acompanhar"
+        ],
+        "title": "InvestigationAccepted",
+        "type": "object"
+      },
       "InvestigationIn": {
         "properties": {
           "dry_run": {
@@ -2663,7 +2693,7 @@
   "info": {
     "description": "\nAPI do **RoqueShield**: teste contínuo de segurança com triagem de IA.\n\n**Como autenticar.** Clique em *Authorize* e cole um token no `ApiToken`. Um admin cria\ntokens por usuário em `POST /users` (ou na tela, em Usuários); o token aparece uma vez\nsó. A tela web usa um cookie de sessão próprio e não precisa disto.\n\n**O contrato do silêncio.** Zero achado só quer dizer \"limpo\" quando\n`coverage_complete` é `true`. Scanner que não rodou aparece em `scanners_skipped` com o\nmotivo, nunca como lista vazia.\n\nTambém: CLI `roqueshield`, servidor MCP em `/mcp` e o AI Fix Bundle em\n`GET /reports/{scan_id}/ai-bundle`.\n",
     "title": "RoqueShield API",
-    "version": "0.7.20"
+    "version": "0.7.21"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4135,6 +4165,7 @@
     },
     "/investigate/{finding_id}": {
       "post": {
+        "description": "Começa a investigação do achado e responde na hora (202).\n\nA investigação do modo invasor leva minutos (o Hermes explorando, pivotando e\ndelegando a subagentes). Segurar a request esse tempo fazia o proxy do RoqueOS\ndesistir antes do fim e a tela dizer que a investigação não começou, com o motor\nainda rodando. Agora a rota valida, audita e solta a execução em segundo plano no\nprocesso da API; a tela acompanha pelo documento ao vivo, que já existia para isso.\n``aguardar=true`` mantém o contrato antigo (200 com o resultado) para scripts.",
         "operationId": "investigate_investigate__finding_id__post",
         "parameters": [
           {
@@ -4145,6 +4176,16 @@
               "format": "uuid",
               "title": "Finding Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "aguardar",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Aguardar",
+              "type": "boolean"
             }
           }
         ],
@@ -4164,6 +4205,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvestigationOut"
+                }
+              }
+            },
+            "description": "Com `aguardar=true`"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InvestigationOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InvestigationAccepted"
+                    }
+                  ],
+                  "title": "Response Investigate Investigate  Finding Id  Post"
                 }
               }
             },

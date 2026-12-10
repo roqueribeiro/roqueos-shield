@@ -100,6 +100,8 @@ The **New scan** screen checks the target on its first step and explains the blo
 | The investigation only plans and never runs commands | `AGENT_LIVE_EXECUTION=false`, the default, on the leashed loop | intended. Turning it on lets an admin run the planned commands for real |
 | The investigation shows commands and no subagents, though the operator container is up | the Hermes engine is off: `HERMES_RUNNER_URL`, `HERMES_RUNNER_TOKEN` or `LLM_API_BASE` empty, or a code target | [HERMES, section 11](HERMES.md#11-when-it-breaks) |
 | A Hermes investigation ends `falhou` with "runner parou de responder /eventos" | the operator container stopped or restarted mid-run | start it again and rerun; more cases in [HERMES, section 11](HERMES.md#11-when-it-breaks) |
+| The investigation shows no subagents | the request did not ask for delegation; Hermes solves a simple finding alone | keep or pick "Delegate to subagents" in the instructions field before starting |
+| The investigation vanished halfway, without `concluida` or `falhou` | the API process restarted during the run (the background task lives there) | start it again; the audit trail keeps `investigate.run` |
 
 ## 6. The container itself
 

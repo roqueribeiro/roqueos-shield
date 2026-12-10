@@ -520,7 +520,7 @@ def rodar_atual(args: argparse.Namespace, alvo: str) -> Rodada:
             if time.monotonic() >= limite:
                 break
             r = c.post(
-                f"{api}/investigate/{f['id']}",
+                f"{api}/investigate/{f['id']}?aguardar=true",
                 json={"dry_run": False, "max_steps": 12},
                 timeout=900,
             )

@@ -63,7 +63,7 @@ async def test_investigate_audited_for_operator(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setattr("orchestrator.ai.agentic.cai_expert.investigate_finding", fake_investigate)
     async with _client(Role.OPERATOR) as c:
         r = await c.post(f"/investigate/{uuid4()}", json={"dry_run": True})
-    assert r.status_code == 200
+    assert r.status_code == 202
     assert any(k.get("action") == "investigate.run" for k in calls)
 
 
@@ -91,4 +91,4 @@ async def test_executar_de_verdade_e_so_de_admin(monkeypatch: pytest.MonkeyPatch
     assert r.status_code == 403
     async with _client(Role.ADMIN) as c:
         r = await c.post(f"/investigate/{uuid4()}", json={"dry_run": False})
-    assert r.status_code == 200
+    assert r.status_code == 202
