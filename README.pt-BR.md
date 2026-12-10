@@ -25,7 +25,7 @@
 **O RoqueShield coloca as ferramentas do Kali na mão de uma IA que ataca os seus próprios sistemas como um invasor faria, e diz até onde ela chegou.** É para quem constrói e mantém os próprios apps, sites e servidores e não tem como pagar um time de segurança: um container com tela web, API REST, CLI e servidor MCP, rodando em modelos locais, da primeira linha de código até a produção.
 
 > [!NOTE]
-> **Versão 0.7.18, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use só contra o que é seu ou que você tem autorização por escrito para testar ([SECURITY.md](SECURITY.md), em inglês).
+> **Versão 0.7.19, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use só contra o que é seu ou que você tem autorização por escrito para testar ([SECURITY.md](SECURITY.md), em inglês).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/contexto.escuro.svg">
