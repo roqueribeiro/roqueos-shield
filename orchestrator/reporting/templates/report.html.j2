@@ -53,6 +53,12 @@
                padding: 0.75rem 1rem; margin: 0.75rem 0; border-radius: 4px; }
   .ai-triage h4 { margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--accent); }
   .ai-triage .field { font-size: 0.9rem; margin-bottom: 0.4rem; }
+  .exploitation { background: #1a0f0fcc; border-left: 3px solid var(--high);
+    padding: 0.75rem 1rem; margin-top: 0.75rem; border-radius: 6px; }
+  .exploitation h4 { margin: 0 0 0.5rem 0; font-size: 0.9rem; color: var(--high); }
+  .exploitation .field { font-size: 0.9rem; margin-bottom: 0.4rem; }
+  .exploitation ol.chain { margin: 0.25rem 0 0.5rem 1.25rem; font-size: 0.9rem; }
+  .exploitation ol.chain li { margin-bottom: 0.25rem; }
   .ai-triage .field strong { color: #cbd5e1; }
   pre { background: #0f172a; padding: 0.75rem; border-radius: 4px;
         overflow-x: auto; font-size: 0.8rem; max-height: 240px; }
@@ -124,6 +130,25 @@
     {% if f.ai_triage.suggested_poc %}
     <details><summary>PoC sugerida</summary><pre>{{ f.ai_triage.suggested_poc }}</pre></details>
     {% endif %}
+  </div>
+  {% endif %}
+
+  {% set exps = (exploitations or {}).get(f.deduped_key) %}
+  {% if exps %}
+  {% set x = exps[0] %}
+  <div class="exploitation">
+    <h4>Exploração ofensiva
+      {% if x.exploited %}<span class="pill high">explorada</span>
+      {% elif x.confirmed %}<span class="pill medium">confirmada</span>{% endif %}
+      {% if x.dry_run %}<span class="pill fp">planejada (dry&#8209;run)</span>{% endif %}
+    </h4>
+    {% if x.access_gained %}<div class="field"><strong>Acesso alcançado:</strong> {{ x.access_gained }}</div>{% endif %}
+    {% if x.impact %}<div class="field"><strong>Impacto:</strong> {{ x.impact }}</div>{% endif %}
+    {% if x.attack_chain %}
+    <div class="field"><strong>Cadeia de ataque:</strong></div>
+    <ol class="chain">{% for step in x.attack_chain %}<li>{{ step }}</li>{% endfor %}</ol>
+    {% endif %}
+    {% if x.assessment %}<details><summary>Relato da exploração ({{ x.engine }})</summary><pre>{{ x.assessment }}</pre></details>{% endif %}
   </div>
   {% endif %}
 

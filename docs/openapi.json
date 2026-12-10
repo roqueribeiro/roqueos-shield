@@ -1252,9 +1252,50 @@
       },
       "InvestigationOut": {
         "properties": {
+          "access_gained": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Gained"
+          },
+          "attack_chain": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Attack Chain",
+            "type": "array"
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed"
+          },
           "dry_run": {
             "title": "Dry Run",
             "type": "boolean"
+          },
+          "exploited": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exploited"
           },
           "final_assessment": {
             "title": "Final Assessment",
@@ -1264,6 +1305,17 @@
             "format": "uuid",
             "title": "Finding Id",
             "type": "string"
+          },
+          "impact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact"
           },
           "trace_url": {
             "anyOf": [

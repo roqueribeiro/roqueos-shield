@@ -258,12 +258,22 @@ class InvestigacaoAoVivo:
         falso_positivo: Any,
         avaliacao: str,
         proximos: Any,
+        explorado: bool | None = None,
+        acesso: str | None = None,
+        impacto: str | None = None,
+        cadeia: list[str] | None = None,
     ) -> None:
         veredito = {
             "confirmado": confirmado,
             "falso_positivo": falso_positivo if isinstance(falso_positivo, (int, float)) else None,
             "avaliacao": _limpo(avaliacao),
             "proximos": _limpo(proximos or "", 2000),
+            # Modo invasor: o que a exploração alcançou, para a tela ao vivo mostrar a
+            # cadeia e o alcance, não só "confirmado/não".
+            "explorado": explorado,
+            "acesso": _limpo(acesso or "", 2000) if acesso else None,
+            "impacto": _limpo(impacto or "", 2000) if impacto else None,
+            "cadeia": [_limpo(e, 1000) for e in (cadeia or [])],
         }
         self._passo("veredito", **veredito)
         self.doc["veredito"] = veredito

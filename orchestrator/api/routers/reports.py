@@ -15,7 +15,12 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from orchestrator.api.deps import Principal, RequireScansRead, RequireScansRun, SessionDep
-from orchestrator.persistence.models import FindingRow, ScanRow, TargetRow
+from orchestrator.persistence.models import (
+    ExploitationRow,
+    FindingRow,
+    ScanRow,
+    TargetRow,
+)
 
 if TYPE_CHECKING:
     from orchestrator.domain.schemas import Finding
@@ -53,6 +58,82 @@ async def _load_findings(session: AsyncSession, scan_id: UUID) -> list[Finding]:
     return findings
 
 
+async def _load_exploitations(
+    session: AsyncSession, scan_id: UUID
+) -> dict[str, list[dict[str, object]]]:
+    """Exploração ofensiva de um scan, agrupada por `deduped_key` (mais recente primeiro).
+
+    O laudo casa por `deduped_key` porque o template renderiza o `Finding` do payload,
+    cujo id não é o do `FindingRow` que a exploração referencia — a `deduped_key` é a
+    identidade estável que vale nos dois lados.
+    """
+    rows = (
+        await session.exec(
+            select(ExploitationRow)
+            .where(ExploitationRow.scan_id == scan_id)
+            .order_by(ExploitationRow.created_at.desc())  # type: ignore[attr-defined]
+        )
+    ).all()
+    por_key: dict[str, list[dict[str, object]]] = {}
+    for r in rows:
+        por_key.setdefault(r.deduped_key, []).append(
+            {
+                "engine": r.engine,
+                "dry_run": r.dry_run,
+                "confirmed": r.confirmed,
+                "exploited": r.exploited,
+                "access_gained": r.access_gained,
+                "impact": r.impact,
+                "attack_chain": list(r.attack_chain or []),
+                "assessment": r.assessment,
+            }
+        )
+    return por_key
+
+
+async def _build_result(session: AsyncSession, scan: ScanRow) -> object:
+    """Monta on-demand o `ScanResult` que os renderers esperam, dos dados persistidos.
+
+    Mesma reconstrução que o executivo já fazia (achados + cobertura da linha do scan),
+    agora compartilhada com o laudo técnico para ele também mostrar a exploração.
+    """
+    from dataclasses import dataclass, field
+
+    from orchestrator.domain.schemas import AssetType, Severity, Target
+
+    target_row = await session.get(TargetRow, scan.target_id) if scan.target_id else None
+    if target_row is not None:
+        target = Target(
+            asset_type=AssetType(target_row.asset_type),
+            value=target_row.value,
+            label=target_row.label,
+            criticality=Severity(target_row.criticality),
+            contains_pii=target_row.contains_pii,
+        )
+    else:
+        target = Target(asset_type=AssetType.HOST, value="(desconhecido)")
+
+    @dataclass
+    class _Result:
+        scan_id: UUID
+        target: Target
+        findings: list[Finding]
+        report_path: Path | None = None
+        errors: list[str] = field(default_factory=list)
+        scanners_ran: list[str] = field(default_factory=list)
+        scanners_skipped: dict[str, str] = field(default_factory=dict)
+
+    return _Result(
+        scan_id=scan.id,
+        target=target,
+        findings=await _load_findings(session, scan.id),
+        report_path=Path(scan.report_path) if scan.report_path else None,
+        errors=list(scan.errors or []),
+        scanners_ran=list(scan.scanners_ran or []),
+        scanners_skipped=dict(scan.scanners_skipped or {}),
+    )
+
+
 @router.get("/{scan_id}")
 async def download_report(
     scan_id: UUID, session: SessionDep, _principal: Principal = RequireScansRead
@@ -60,6 +141,24 @@ async def download_report(
     scan = await session.get(ScanRow, scan_id)
     if scan is None or not scan.report_path:
         raise HTTPException(404, "relatório não encontrado")
+
+    # Se já houve exploração ofensiva neste scan, o laudo é REGENERADO para trazer, por
+    # brecha, o que o agente explorou e até onde chegou — o arquivo do scan é anterior à
+    # exploração. Sem exploração, serve o arquivo do scan como antes (nada muda).
+    exploitations = await _load_exploitations(session, scan_id)
+    if exploitations:
+        from typing import cast
+
+        from orchestrator.jobs.pipelines import ScanResult
+        from orchestrator.reporting.renderer import render_html
+
+        result = await _build_result(session, scan)
+        tmp = tempfile.mkdtemp(prefix="cai-report-")
+        out = render_html(
+            cast(ScanResult, result), Path(tmp) / "report.html", exploitations=exploitations
+        )
+        return FileResponse(out, media_type="text/html", filename="report.html")
+
     path = Path(scan.report_path)
     if not await asyncio.to_thread(path.exists):
         raise HTTPException(404, f"arquivo {path} não existe no disco")
@@ -144,9 +243,13 @@ async def executive_report(
         scanners_skipped=dict(scan.scanners_skipped or {}),
     )
 
+    exploitations = await _load_exploitations(session, scan_id)
     with tempfile.TemporaryDirectory() as tmp:
         out = render_executive(
-            cast(ScanResult, result), Path(tmp) / "executive.html", actor=principal.email
+            cast(ScanResult, result),
+            Path(tmp) / "executive.html",
+            actor=principal.email,
+            exploitations=exploitations,
         )
         html = out.read_text(encoding="utf-8")
     return HTMLResponse(content=html)

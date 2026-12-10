@@ -21,7 +21,7 @@ from orchestrator.api.ratelimit import rate_limit
 from orchestrator.audit import log_audit_event
 from orchestrator.config import settings
 from orchestrator.domain.roles import Permission, has_permission
-from orchestrator.persistence.models import FindingRow
+from orchestrator.persistence.models import ExploitationRow, FindingRow
 
 router = APIRouter(prefix="/investigate", tags=["investigate"])
 
@@ -40,6 +40,13 @@ class InvestigationOut(BaseModel):
     final_assessment: str
     dry_run: bool
     trace_url: str | None = None
+    # Modo invasor: o que a exploração alcançou. Campos novos ADITIVOS (default), para
+    # não quebrar o proxy pass-through do roqueos-server nem a tela antiga do front.
+    confirmed: bool | None = None
+    exploited: bool | None = None
+    access_gained: str | None = None
+    impact: str | None = None
+    attack_chain: list[str] = []
 
 
 @router.post(
@@ -99,7 +106,10 @@ async def investigate(
 
     # SEC-05 (2ª metade): o que o agente REALMENTE fez também vai pra trilha —
     # cada comando, se rodou ou foi recusado, e por quê.
+    # O loop próprio marca cada comando com `decision` no transcript; o Hermes narra em
+    # `passos` e entrega o que fez em `commands_audit`. Os dois vão para a trilha.
     commands = [t["decision"] for t in result.get("transcript", []) if "decision" in t]
+    commands += result.get("commands_audit", [])
     if commands:
         await log_audit_event(
             session,
@@ -117,12 +127,39 @@ async def investigate(
         )
         await session.commit()
 
+    # O que a exploração alcançou sobrevive ao fim da execução ao vivo: persiste para
+    # o laudo montar a cadeia de todas as brechas (Finding é write-once; a exploração
+    # é um evento posterior, por isso tabela própria).
+    chain = [str(e) for e in (result.get("attack_chain") or [])]
+    session.add(
+        ExploitationRow(
+            finding_id=finding_id,
+            scan_id=getattr(finding, "scan_id", None),
+            deduped_key=getattr(finding, "deduped_key", "") or "",
+            engine=str(result.get("engine") or "narrative"),
+            dry_run=body.dry_run,
+            confirmed=result.get("confirmed"),
+            exploited=result.get("exploited"),
+            access_gained=result.get("access_gained"),
+            impact=result.get("impact"),
+            attack_chain=chain,
+            assessment=result.get("final_assessment", ""),
+            actor=principal.email,
+        )
+    )
+    await session.commit()
+
     return InvestigationOut(
         finding_id=finding_id,
         transcript=result.get("transcript", []),
         final_assessment=result.get("final_assessment", ""),
         dry_run=body.dry_run,
         trace_url=result.get("trace_url"),
+        confirmed=result.get("confirmed"),
+        exploited=result.get("exploited"),
+        access_gained=result.get("access_gained"),
+        impact=result.get("impact"),
+        attack_chain=chain,
     )
 
 

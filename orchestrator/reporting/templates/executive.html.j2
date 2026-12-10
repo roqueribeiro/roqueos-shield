@@ -49,6 +49,11 @@
                   font-size: 0.9rem; }
   .pill { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px;
           background: #e0e7ff; color: #3730a3; font-size: 0.8rem; font-weight: 600; }
+  .exploit-card { border: 1px solid #fecaca; border-left: 4px solid #dc2626;
+          background: #fef2f2; border-radius: 6px; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+  .exploit-head { margin-bottom: 0.4rem; }
+  .exploit-field { font-size: 0.9rem; margin-bottom: 0.3rem; }
+  .exploit-card ol.chain { margin: 0.25rem 0 0.25rem 1.25rem; font-size: 0.9rem; }
   @media (max-width: 640px) { .fw-tables { grid-template-columns: 1fr; }
                               .summary-grid { grid-template-columns: repeat(3, 1fr); } }
 </style>
@@ -196,14 +201,40 @@
 <p><em>Nenhum achado crítico ou alto. Mantenha vigilância — ausência de high não significa ausência de risco.</em></p>
 {% endif %}
 
-<h2>4. Recomendações Prioritárias</h2>
+<h2>4. Cadeia de exploração ofensiva</h2>
+{% if engagement %}
+<p>O agente não apenas confirmou as brechas: explorou cada uma como um atacante faria e
+mediu até onde se chega a partir dela.</p>
+{% for e in engagement %}
+<div class="exploit-card">
+  <div class="exploit-head">
+    <span class="severity-{{ e.severity }}">{{ e.severity | upper }}</span>
+    <strong>{{ e.title }}</strong> &middot; <code>{{ e.target }}</code>
+    {% if e.exploited %}<span class="pill">explorada</span>{% elif e.confirmed %}<span class="pill">confirmada</span>{% endif %}
+    {% if e.dry_run %}<span class="pill">planejada (dry-run)</span>{% endif %}
+  </div>
+  {% if e.access_gained %}<div class="exploit-field"><strong>Acesso alcançado:</strong> {{ e.access_gained }}</div>{% endif %}
+  {% if e.impact %}<div class="exploit-field"><strong>Impacto:</strong> {{ e.impact }}</div>{% endif %}
+  {% if e.attack_chain %}
+  <div class="exploit-field"><strong>Cadeia de ataque:</strong></div>
+  <ol class="chain">{% for s in e.attack_chain %}<li>{{ s }}</li>{% endfor %}</ol>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<p><em>Nenhuma exploração registrada para este scan. Dispare a investigação ofensiva
+(<code>POST /investigate/{finding_id}</code> com <code>dry_run=false</code>) para que o
+agente explore as brechas e meça o alcance de um atacante.</em></p>
+{% endif %}
+
+<h2>5. Recomendações Prioritárias</h2>
 <ol>
 {% for rec in top_recommendations %}
 <li>{{ rec }}</li>
 {% endfor %}
 </ol>
 
-<h2>5. Próximos passos — handoff pra IA patcher</h2>
+<h2>6. Próximos passos — handoff pra IA patcher</h2>
 
 <div class="next-steps-box">
 <p>Pra encadear correção automatizada com Claude Code, Cursor ou outra IA:</p>
@@ -214,7 +245,7 @@ cai bundle {{ scan_id }}</code></pre>
 e instruções de re-verificação por finding.</p>
 </div>
 
-<h2>6. Referências</h2>
+<h2>7. Referências</h2>
 <p>
 Operador: <strong>{{ actor or '(não informado)' }}</strong>.<br>
 Relatório técnico detalhado: <code>{{ technical_report_path }}</code>.
