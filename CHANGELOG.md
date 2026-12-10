@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.20] - 2026-12-10
+
+### Fixed
+
+- **A cadeia inteira do Hermes chega ao laudo.** Na 0.7.18, no Juice Shop do lab, o Hermes explorou a SQL injection da busca em cinco etapas (injeção confirmada, filtro quebrado, colunas contadas, linha forjada por UNION, versão do SQLite) e o laudo executivo saiu com o cartão "explorada" vazio: sem acesso, sem impacto, sem etapas. O resultado do Hermes marcava só `exploited`. Agora acesso, impacto e etapas saem do relato do Hermes (`orchestrator/ai/agentic/hermes_cadeia.py`, parse determinístico sobre texto já redigido): pelo bloco fixo que o objetivo passa a pedir (`CADEIA DE ATAQUE:`, `ACESSO ALCANÇADO:`, `IMPACTO:`, `EXPLORADA:`) ou, quando o modelo não o entrega, pelos cabeçalhos `## Etapa N` e pelos itens "Contas", "Dados alcançados" e "Impacto" do markdown. O executivo e o técnico mostram os três.
+- **O relato do Hermes guarda o começo.** O veredito passava por um teto de 2.000 caracteres que guardava o FIM, e o laudo técnico mostrava o relato a partir de `…g","createdAt"`, sem as etapas 1 a 4. O teto agora é 60.000 e, acima dele, guarda começo e fim com o meio marcado. Testes em `tests/unit/test_hermes_cadeia_completa.py`, com mutação: voltar ao teto antigo ou ao `attack_chain: []` reprova.
+
 ### Documentation
 
 - **README reescrito para contar por que o projeto existe.** A abertura e o "Por que existe" contam a história do mantenedor: a invasão ao RoqueOS com mineração de Bitcoin, a busca por soluções caras e desconectadas, o Kali com uma IA no comando das ferramentas, o Hermes como invasor que explora e pivota, o gate local no editor via MCP, e os modelos locais por custo e profundidade. O README segue a ordem do padrão aidlc-harness (começar, por que existe, como funciona, o que vem no projeto, estado, limites) e cai de 275 para 174 linhas; o detalhe que saiu dele foi para onde já era a casa: a tabela da régua de efetividade para `docs/TESTING.md`, a história do CAI e os pontos de extensão para `docs/ARCHITECTURE.md`. Os limites do Hermes que a 0.7.18 consertou (`dry_run`, auditoria por comando, `final_assessment`) saem do README e da arquitetura, que ainda os listavam.
