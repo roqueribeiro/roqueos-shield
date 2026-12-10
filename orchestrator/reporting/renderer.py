@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from jinja2 import Environment, FileSystemLoader
 
@@ -66,8 +66,19 @@ def _selectattr_severity(
 _env.filters["selectattr_severity"] = _selectattr_severity
 
 
-def render_html(result: ScanResult, out_path: Path) -> Path:
-    """Relatório técnico HTML (template default)."""
+def render_html(
+    result: ScanResult,
+    out_path: Path,
+    *,
+    exploitations: dict[str, list[dict[str, Any]]] | None = None,
+) -> Path:
+    """Relatório técnico HTML (template default).
+
+    `exploitations` mapeia `deduped_key` → execuções ofensivas daquele problema (mais
+    recente primeiro). Vem vazio no scan (a exploração é posterior); o
+    `GET /reports/{id}` regenera com o que já houver, para o laudo mostrar, por brecha,
+    o que o agente explorou e até onde chegou.
+    """
 
     # O HTML fica gravado em disco e é servido por GET /reports/{id}: evidência redigida.
     sorted_findings = sorted(
@@ -87,6 +98,7 @@ def render_html(result: ScanResult, out_path: Path) -> Path:
         counts=counts,
         errors=result.errors,
         effective_severity=_effective_severity,
+        exploitations=exploitations or {},
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -102,6 +114,7 @@ def render_executive(
     technical_report_path: str | None = None,
     executive_summary: str | None = None,
     top_recommendations: Iterable[str] | None = None,
+    exploitations: dict[str, list[dict[str, Any]]] | None = None,
 ) -> Path:
     """Relatório executivo HTML — sumário pra stakeholders do engagement."""
 
@@ -123,9 +136,23 @@ def render_executive(
 
     cobertura = resumo(result)
 
+    # A cadeia de exploração do engajamento: por brecha explorada, o que o agente
+    # alcançou. É o "até onde um atacante chega" que o executivo não sabia contar.
+    by_key = exploitations or {}
+    engagement: list[dict[str, Any]] = []
+    for f in result.findings:
+        exps = by_key.get(f.deduped_key)
+        if exps:
+            x = dict(exps[0])
+            x["title"] = f.title
+            x["target"] = f.target.value
+            x["severity"] = _effective_severity(f)
+            engagement.append(x)
+
     template = _env.get_template("executive.html.j2")
     html = template.render(
         coverage=cobertura,
+        engagement=engagement,
         scan_id=str(result.scan_id),
         target=result.target,
         findings=result.findings,

@@ -182,6 +182,39 @@ class FindingStatusRow(SQLModel, table=True):
     target_value: str | None = Field(default=None, index=True)
 
 
+class ExploitationRow(SQLModel, table=True):
+    """O que a investigação ofensiva ALCANÇOU a partir de um finding.
+
+    Por que tabela própria: `FindingRow` é write-once (snapshot do scan); a exploração
+    é um evento POSTERIOR, disparado pelo operador em `POST /investigate/{id}`. Guardar
+    aqui faz o resultado sobreviver ao fim da execução ao vivo (que é efêmera, no Redis)
+    e dá ao laudo a matéria-prima para montar a cadeia de todas as brechas e até onde um
+    atacante chegou em cada uma — que é o ponto da ferramenta: não confirmar a brecha,
+    explorá-la.
+
+    Keyed por `finding_id` (a instância investigada) com `deduped_key` denormalizado
+    para casar entre scans. `attack_chain` é a lista ordenada de etapas que funcionaram.
+    `assessment`/`access_gained`/`impact` já vêm redigidos (`scrub`) do motor.
+    """
+
+    __tablename__ = "exploitations"
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    finding_id: UUID = Field(foreign_key="findings.id", index=True)
+    scan_id: UUID | None = Field(default=None, index=True)
+    deduped_key: str = Field(index=True)
+    engine: str = "narrative"  # hermes | agent | narrative
+    dry_run: bool = True
+    confirmed: bool | None = None
+    exploited: bool | None = None
+    access_gained: str | None = Field(default=None, sa_type=Text)
+    impact: str | None = Field(default=None, sa_type=Text)
+    attack_chain: list[str] = Field(default_factory=list, sa_type=JSON)
+    assessment: str = Field(default="", sa_type=Text)
+    actor: str | None = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=_utcnow, sa_type=UTCDateTime(), index=True)
+
+
 class AssetRow(SQLModel, table=True):
     """Ativo do inventário, persistente ENTRE scans (Frente A).
 
