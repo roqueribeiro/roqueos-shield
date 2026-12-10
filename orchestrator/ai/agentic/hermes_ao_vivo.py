@@ -59,6 +59,12 @@ log = structlog.get_logger(__name__)
 
 TETO_DE_SAIDA = 6_000
 TETO_DE_TEXTO = 8_000
+# O veredito é o relato da invasão: a cadeia inteira, do ponto de entrada ao alcance.
+# Até a 0.7.18 ele passava pelo teto de 2 mil caracteres guardando o FIM, e o laudo
+# técnico mostrava só as últimas etapas (medido no Juice Shop em 10/12/2026: o relato
+# começava em "…g\",\"createdAt\"" e as etapas 1 a 4 sumiam). O teto agora é largo,
+# e quando estoura guarda o COMEÇO e o fim, nunca só o fim.
+TETO_DO_VEREDITO = 60_000
 
 
 def _agora() -> str:
@@ -67,6 +73,14 @@ def _agora() -> str:
 
 def _fim(texto: str, teto: int) -> str:
     return texto if len(texto) <= teto else "…" + texto[-teto:]
+
+
+def _inteiro(texto: str, teto: int) -> str:
+    """Começo e fim do texto, com o corte no meio marcado: as primeiras etapas ficam."""
+    if len(texto) <= teto:
+        return texto
+    metade = teto // 2
+    return texto[:metade] + "\n\n[… trecho do meio omitido …]\n\n" + texto[-metade:]
 
 
 def _limpo(texto: Any, teto: int = TETO_DE_TEXTO) -> str:
@@ -354,7 +368,7 @@ class AgregadorHermes:
             self.doc["estado"] = "falhou"
         else:
             veredito = {
-                "texto": _limpo(ev.text, 2000),
+                "texto": scrub(_inteiro(str(ev.text or ""), TETO_DO_VEREDITO)),
                 "exit_code": ev.exit_code,
                 "tokens": ev.tokens,
             }
