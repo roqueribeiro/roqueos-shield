@@ -14,8 +14,7 @@
 
 <p align="center">
   <a href="docs/pt-BR/COMECAR.md"><b>Começar</b></a> ·
-  <a href="docs/pt-BR/INTEGRACOES.md"><b>Integrações</b></a> ·
-  <a href="docs/pt-BR/INDEX.md">Documentação</a> ·
+  <a href="docs/pt-BR/INDEX.md"><b>Documentação</b></a> ·
   <a href="docs/pt-BR/REFERENCIA.md">Referência</a> ·
   <a href="docs/pt-BR/ARQUITETURA.md">Arquitetura</a> ·
   <a href="README.md">English</a>
@@ -23,17 +22,14 @@
 
 ---
 
-> [!TIP]
-> **Chegou agora?** O [COMECAR.md](docs/pt-BR/COMECAR.md) leva de um comando a um scan Web terminado num alvo de laboratório, com as telas que você deve ver em cada passo. Um primeiro scan leva de 8 a 13 minutos.
-
-**O RoqueShield roda quinze scanners atrás de um contrato de adapter, faz a triagem do que eles acham com um LLM sobre evidência higienizada, deixa um agente confirmar o achado dentro de um sidecar Kali (o Hermes com os subagentes dele, ou o laço próprio sob coleira), e entrega a correção a outro agente como um AI Fix Bundle.** Ele se instala como um container só, com tela web, API REST, CLI e servidor MCP, e se recusa a chamar de limpo um scan em que um scanner não rodou de verdade.
+**O RoqueShield coloca as ferramentas do Kali na mão de uma IA que ataca os seus próprios sistemas como um invasor faria, e diz até onde ela chegou.** É para quem constrói e mantém os próprios apps, sites e servidores e não tem como pagar um time de segurança: um container com tela web, API REST, CLI e servidor MCP, rodando em modelos locais, da primeira linha de código até a produção.
 
 > [!NOTE]
-> **Versão 0.7.17, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use contra ativo real só com autorização por escrito, sob os controles do [SECURITY.md](SECURITY.md) (em inglês).
+> **Versão 0.7.18, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use só contra o que é seu ou que você tem autorização por escrito para testar ([SECURITY.md](SECURITY.md), em inglês).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/contexto.escuro.svg">
-  <img alt="Contexto do RoqueShield: quem usa, o que ele varre e do que ele depende." src="docs/assets/diagramas/contexto.claro.svg">
+  <img alt="Contexto do RoqueShield: quem usa, o que ele varre e do que depende." src="docs/assets/diagramas/contexto.claro.svg">
 </picture>
 
 ## Sumário
@@ -41,11 +37,7 @@
 - [Começar em um minuto](#começar-em-um-minuto)
 - [Por que existe](#por-que-existe)
 - [Como funciona](#como-funciona)
-- [Dois motores de agente, e o que segura cada um](#dois-motores-de-agente-e-o-que-segura-cada-um)
-- [Ligando em agentes, APIs e esteiras](#ligando-em-agentes-apis-e-esteiras)
-- [Os scanners que vêm junto](#os-scanners-que-vêm-junto)
-- [O que mantém ele honesto](#o-que-mantém-ele-honesto)
-- [Dentro do RoqueOS](#dentro-do-roqueos)
+- [O que vem no projeto](#o-que-vem-no-projeto)
 - [Estado do projeto](#estado-do-projeto)
 - [Limites conhecidos](#limites-conhecidos)
 - [Documentação](#documentação)
@@ -74,163 +66,69 @@ Ele confere o Docker e a memória dele, sobe o container, espera ficar saudável
 
 Você escolhe um e-mail e uma senha, depois **Novo scan** com `http://juice-shop:3000`. O `--lab` sobe o OWASP Juice Shop ao lado do shield, já no escopo; sem ele, você testa só os seus alvos. A chave vai ao container pelo nome, nunca na linha de comando, e nunca é impressa. A tela fica na rede para um celular ou um colega abrirem; `--local` prende em `127.0.0.1`. Para testar uma aplicação na sua própria máquina, use `host.docker.internal` no lugar de `localhost`: a tela explica e troca para você.
 
-Esse container é o produto inteiro: o motor, a tela, a API com Swagger, o servidor MCP, o Redis e o OWASP ZAP. Nada mais para instalar.
-
-Prefere ler o que vai rodar antes? O [install.sh](install.sh) é curto e comentado. O caminho passo a passo, com o que você deve ver na tela, é o [COMECAR.md](docs/pt-BR/COMECAR.md); atualizar, backup, o compose de produção e o `docker run` manual estão no [OPERACAO.md](docs/pt-BR/OPERACAO.md).
+Esse container é o produto inteiro: o motor, a tela, a API com Swagger, o servidor MCP, o Redis e o OWASP ZAP. O caminho passo a passo, com o que você deve ver na tela, é o [COMECAR.md](docs/pt-BR/COMECAR.md); atualizar, backup e o compose de produção estão no [OPERACAO.md](docs/pt-BR/OPERACAO.md). O [install.sh](install.sh) é curto e comentado, se preferir ler antes o que vai rodar.
 
 ![RoqueShield: o resumo de um scan terminado](docs/assets/screens/pt-BR/03-detalhe-resumo.webp)
 
-**Soberania de dados é um interruptor, não uma esperança.** Com um modelo local (Ollama ou LM Studio) e `ALLOW_CLOUD_FALLBACK=false`, um modelo local que falha derruba a triagem em vez de mandar seus achados para um provedor de nuvem. Sem modelo nenhum configurado, o scan roda do mesmo jeito, sem triagem.
-
 ## Por que existe
 
-Um scanner quebrado e um alvo limpo produzem **exatamente a mesma saída: zero achados.** Num relatório que vai para o comitê de auditoria de um banco, essa é a única diferença que importa, e era a diferença que esta ferramenta não sabia fazer.
+*Nas palavras do mantenedor.*
 
-Nove adapters tinham a mesma forma de defeito: exceção engolida, report vazio lido como `{}`, um `poll()` que chamava de "pronto" um processo morto, um scanner recebendo URL onde esperava diretório. Todos fechavam o scan com zero achados e um visto verde.
+O RoqueOS, a plataforma que eu construo, sofreu um ataque. Entraram pelo navegador e usaram o servidor principal do RoqueOS para minerar Bitcoin, por brechas de segurança que eu não tinha visto. Foi aí que passei a olhar segurança com carinho de verdade: eu queria uma ferramenta que me mostrasse onde eu estava exposto antes que outra pessoa achasse.
 
-Então o projeto tem uma regra que governa tudo, e dois gates na CI que a executam:
+Fui procurar uma solução pronta para contratar. Tudo era caro, e tudo era desconectado: um produto para código, outro para dependência, outro para rede, nenhum conversando com os outros nem com o meu jeito de trabalhar. Então resolvi fazer a minha. Lembrei do Kali Linux e das táticas de defesa que eu conhecia, e o plano virou este projeto: colocar as ferramentas no Kali, colocar uma IA no comando delas, e deixar a IA seguir o protocolo até tentar todas as brechas que conseguisse achar. Deu uma efetividade boa o bastante para eu começar a defender os meus próprios desenvolvimentos com ela.
+
+Depois ela se espalhou pelo resto do meu trabalho:
+
+- **Durante o desenvolvimento, não depois da esteira.** Eu não queria esperar a CI para descobrir que uma dependência estava vulnerável. O shield roda num container Docker na minha máquina, ligado ao Claude Code (ou a qualquer IDE que fale MCP), e confere o código enquanto eu escrevo. Muito do que a esteira pegava nem chega mais lá, e as entregas ficaram mais rápidas. Tudo local.
+- **Modelos locais, por custo e por profundidade.** O meu volume de tokens num plano de nuvem custa muito mais do que eu posso pagar. Então a triagem e o agente rodam em modelos locais, inclusive abliterados: modelos que executam de ponta a ponta passos de ataque que um modelo de nuvem recusa, e é isso que acha as brechas que importam. Com GPU local a velocidade é boa, e o trabalho fica distribuído entre várias máquinas do meu laboratório.
+- **Uma ferramenta, todas as etapas.** MCP no editor, a CLI na esteira, a API REST para qualquer outro serviço, a tela web e o app no RoqueOS para gente. O mesmo motor responde em cada etapa, do primeiro commit até a produção.
+
+Hoje tudo no meu laboratório passa por ele: apps, sites, sistemas, e a rede, os servidores e a infraestrutura por baixo. E como a IA relata onde conseguiu entrar, ela continua me mostrando a próxima coisa a consertar.
+
+Uma regra saiu da construção, do jeito difícil. Um scanner quebrado e um alvo limpo produzem **exatamente a mesma saída: zero achados.** Nove adapters já fecharam scan com zero achados e um visto verde porque o scanner não tinha rodado de verdade. Então:
 
 > **Zero achados aqui: significa *limpo*, ou significa *não rodou*? Se não dá para distinguir, falta um sinal.**
 
-Todo o resto deste repositório existe para servir essa frase.
+Dois gates na CI seguram essa frase. O resto do repositório serve a ela.
 
 ## Como funciona
 
-| Etapa | O que acontece | Onde |
-| --- | --- | --- |
-| **Varrer** | A ferramenta certa para o tipo de alvo. Semgrep lê o código; Gitleaks e Trufflehog caçam segredo; Trivy cobre CVE em imagem e dependência; Checkov cobre IaC; ZAP e Nuclei sondam a aplicação rodando; Nmap e Greenbone cobrem a rede. | `orchestrator/adapters/` |
-| **Deduplicar** | Junção determinística por `deduped_key`, ficando a severidade mais alta. Uma credencial rotacionada não vira um achado só, porque a impressão digital diferencia. | `orchestrator/domain/dedup.py` |
-| **Triar** | Um LLM reclassifica a severidade, marca provável falso positivo, mapeia para OWASP e CWE e propõe remediação, sobre evidência que um scrubber de PII/PCI limpou antes. | `orchestrator/ai/analyzer.py` |
-| **Investigar** | Sob demanda, um agente pega um achado e tenta **confirmá-lo**. Com o container do operador configurado, o [Hermes](docs/pt-BR/HERMES.md) trabalha com shell e divide o caso em subagentes, desenhados ao vivo num grafo; senão, o laço próprio planeja comandos para o sidecar Kali e todo comando passa pela coleira antes. | `orchestrator/ai/agentic/` |
-| **Entregar** | Um **AI Fix Bundle** (IDs estáveis, prioridade, arquivo e linha, dicas de stack, passos de verificação) que o Claude Code, o Cursor ou um passo de CI consome para propor o patch. | `orchestrator/reporting/exporters/` |
+| Etapa | O que acontece |
+| --- | --- |
+| **Varrer** | As ferramentas certas para o alvo: o Semgrep lê o código; Gitleaks e Trufflehog caçam segredo; o Trivy cobre CVE em imagem e dependência; o Checkov cobre IaC; ZAP e Nuclei sondam a aplicação rodando; Nmap e Greenbone cobrem a rede. Scanner que não rodou aparece como pulado, nunca contado como limpo. |
+| **Triar** | Um LLM, local por padrão, reclassifica a severidade, marca provável falso positivo, mapeia para OWASP e CWE e propõe a correção, sobre evidência que um scrubber de PII/PCI limpou antes. |
+| **Atacar** | Sob demanda, um agente pega um achado e entra. O **Hermes** roda dentro do container operador do Kali com shell completo, explora a brecha, pivota a partir dela e divide o trabalho em até quatro subagentes, desenhados ao vivo num grafo. Ele volta com a **cadeia de ataque**: cada passo que funcionou, o acesso obtido e a evidência. Onde o container operador não existe (a imagem standalone, alvo de código), o laço do próprio projeto faz isso sob uma coleira que confere cada comando. |
+| **Corrigir** | Um **AI Fix Bundle** (IDs estáveis, arquivo e linha, passos de verificação) que o Claude Code, o Cursor ou um passo da CI lê para escrever o patch. O scan seguinte é a prova: pronto é ele não achar mais o que o anterior achou, com a cobertura ainda completa. |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/esteira.escuro.svg">
-  <img alt="A esteira do scan, fase por fase." src="docs/assets/diagramas/esteira.claro.svg">
+  <img alt="A esteira do scan, fase a fase." src="docs/assets/diagramas/esteira.claro.svg">
 </picture>
-
-Containers, componentes, o ciclo de vida do adapter e a implantação estão no [ARQUITETURA.md](docs/pt-BR/ARQUITETURA.md).
-
-## Dois motores de agente, e o que segura cada um
-
-Se você pretende apontar isto para algo real, leia esta seção antes.
-
-O `POST /investigate/{finding_id}` roda em um de dois motores, escolhido a cada pedido:
-
-- **Hermes**, quando `HERMES_RUNNER_URL`, `HERMES_RUNNER_TOKEN` e um `LLM_API_BASE` OpenAI-compatível estão definidos e o alvo é de rede. O [Hermes Agent](https://github.com/NousResearch/hermes-agent) roda dentro do container do operador com shell completo e o arsenal do Kali, e divide o trabalho em até quatro subagentes em paralelo; a tela desenha o orquestrador e cada subagente ao vivo, e um botão para a execução dentro do container. O alvo precisa passar na checagem de escopo antes de o Hermes ser lançado. **O que ainda não o segura:** não há perímetro de rede em volta do container, o `dry_run` não o contém (ele roda sempre com `--yolo`, então o `AGENT_LIVE_EXECUTION=false` não impede), e os comandos dele não vão um a um para a trilha de auditoria. Ligue só onde toda investigação pode agir sobre o alvo. Como os subagentes são criados, ciclo de vida, limites e comunicação: [docs/pt-BR/HERMES.md](docs/pt-BR/HERMES.md).
-- **O laço próprio**, em todos os outros casos, inclusive na imagem standalone, que não traz o container do operador. O escopo dele é segurado pela coleira abaixo.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/hermes-subagentes.escuro.svg">
-  <img alt="O Hermes e os subagentes: o orchestrator valida o escopo e lança, o runner no container do operador devolve linhas cruas, o Hermes delega a subagentes." src="docs/assets/diagramas/hermes-subagentes.claro.svg">
+  <img alt="O Hermes e os subagentes: o orchestrator confere o escopo e lança, o runner no container operador devolve as linhas cruas, o Hermes delega aos subagentes." src="docs/assets/diagramas/hermes-subagentes.claro.svg">
 </picture>
 
-No laço, o escopo do agente **não é uma frase no prompt.** Prompt não segura um processo que tem shell. É código em [`orchestrator/ai/agentic/executor.py`](orchestrator/ai/agentic/executor.py), conferido antes de cada comando:
+Antes de qualquer coisa rodar contra um alvo, ele passa por uma checagem de escopo em código (`TARGET_ALLOWLIST`, faixas internas e metadados de nuvem recusados, `authorization_ref` obrigatório em produção), e toda ação vai para uma trilha de auditoria só de acréscimo. Rodar o agente de verdade (`dry_run=false`) exige `AGENT_LIVE_EXECUTION=true` e um admin. Como cada peça é feita, a coleira regra a regra e as decisões de design: [ARQUITETURA.md](docs/pt-BR/ARQUITETURA.md). O Hermes e os subagentes a fundo: [HERMES.md](docs/pt-BR/HERMES.md).
 
-- uma lista de binários permitidos por fase, e para o `curl` uma lista de opções permitidas;
-- todo host, URL, IP e caminho no **argv inteiro** tem que ser o próprio alvo, conferido pelo mesmo validador que os scanners usam (loopback, metadado de nuvem e outras faixas internas são recusados mesmo que um nome da allowlist resolva para eles);
-- o `argv` vai como **lista** para o `asyncio.create_subprocess_exec`, nunca por shell, então não existe metacaractere para escapar;
-- flags que leem ou escrevem arquivo, redirecionam a conexão ou rodam script são recusadas, e o comando roda com ambiente mínimo e timeout duro.
+## O que vem no projeto
 
-Por cima disso, a execução ao vivo do laço vem **desligada**: com `AGENT_LIVE_EXECUTION=false` ele só planeja e audita. Ligada, executar de verdade (`dry_run=false`) continua exigindo admin. Toda decisão, inclusive cada recusa, vai para a trilha de auditoria.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/agente-kali.escuro.svg">
-  <img alt="O sidecar Kali e a coleira do agente." src="docs/assets/diagramas/agente-kali.claro.svg">
-</picture>
-
-**De onde o agente veio**, dito aqui para ninguém precisar cavar o histórico: os agentes começaram em cima do [CAI, o framework Cybersecurity AI](https://github.com/aliasrobotics/cai). Hoje o laço é deste projeto: `litellm` mais o executor acima, e desde a 0.7.12 o Hermes é o segundo motor. O extra `agentic` que instalava o `cai-framework` saiu em 23/10/2026, porque a última versão dele (0.5.10) carrega a GHSA-4996-996j-2m9r e fixava `openai==1.75`, o que prendia o `litellm` numa versão vulnerável; nada importa o pacote mais. O container `cai-expert` é o que sobrou daquela época, e nada na esteira chama ele.
-
-## Ligando em agentes, APIs e esteiras
-
-Três superfícies existem hoje, e elas bastam para fechar o laço varrer, corrigir, varrer de novo sem humano no meio:
-
-| Superfície | Ponto de entrada | Serve para |
+| Peça | O que entrega | Leia |
 | --- | --- | --- |
-| **CLI** | `roqueshield scan start … --wait --fail-on high`, e `roqueshield scan code .` para uma árvore local (sai por um gate que só reprova achado **novo**) | um passo de CI, ou um agente que já tem shell |
-| **REST** | OpenAPI em `/docs` (fotografia em [`docs/openapi.json`](docs/openapi.json)), SSE em `/ui/api/events` | um serviço integrando pela rede |
-| **MCP** | `roqueshield mcp` (stdio, com `scan_code` para uma pasta local) e `POST /mcp` (HTTP) | Claude Code, Claude Desktop, Cursor |
-| **AI Fix Bundle** | `GET /reports/{scan_id}/ai-bundle`, schema `1.0.0` | o agente que escreve o patch |
+| **15 adapters de scanner** atrás de um contrato `ScannerAdapter` | SAST, segredos, dependências, containers, IaC, DAST, rede e exposição externa (OSINT); a imagem traz as regras do Semgrep e os templates do Nuclei, então funciona com egress fechado | [ARQUITETURA §4](docs/pt-BR/ARQUITETURA.md#4-componentes-dentro-da-imagem-do-orchestrator), [REFERENCIA](docs/pt-BR/REFERENCIA.md) |
+| **O gate local do desenvolvimento** | `roqueshield scan code .` ou a ferramenta MCP `scan_code` manda a sua árvore de trabalho e reprova só em achado **novo**, então o Claude Code ou o Cursor confere o código enquanto escreve | [INTEGRACOES §3](docs/pt-BR/INTEGRACOES.md#código-que-nenhuma-url-git-alcança) |
+| **Quatro superfícies** | CLI com código de saída para esteira, REST com OpenAPI e SSE ao vivo, MCP por stdio e HTTP, e o AI Fix Bundle | [INTEGRACOES](docs/pt-BR/INTEGRACOES.md), [AI-FIX-BUNDLE](docs/pt-BR/AI-FIX-BUNDLE.md) |
+| **O agente** | o Hermes no container operador do Kali (com Metasploit) com subagentes e grafo ao vivo; o laço com coleira no resto | [HERMES](docs/pt-BR/HERMES.md) |
+| **IA local primeiro** | qualquer endpoint compatível com OpenAI (LM Studio, Ollama, um LiteLLM na frente das suas GPUs); `ALLOW_CLOUD_FALLBACK=false` faz um modelo local que falha derrubar a triagem em vez de mandar achado para a nuvem | [OPERACAO](docs/pt-BR/OPERACAO.md) |
+| **Relatórios** | HTML técnico e executivo (com a cadeia de exploração ofensiva), PDF, mapeamento de conformidade (OWASP, PCI, LGPD), exportação para o DefectDojo | [REFERENCIA](docs/pt-BR/REFERENCIA.md) |
+| **Três jeitos de rodar** | o container standalone, o compose de produção (Postgres, workers escaláveis), e o app RoqueShield dentro do [RoqueOS](https://roqueos.com.br), onde o servidor injeta o token e o navegador nunca vê credencial | [ARQUITETURA §11](docs/pt-BR/ARQUITETURA.md#11-a-imagem-standalone-e-o-deploy) |
+| **Os gates que mantêm ele honesto** | `silencio` (checagem por AST que reprova falha de scanner engolida), `efetividade` (um repositório com defeitos conhecidos precisa render achado em toda camada) e a régua noturna de efetividade contra gabaritos e o OWASP Benchmark | [CRITERIOS-DE-TESTE](docs/pt-BR/CRITERIOS-DE-TESTE.md#a-régua-de-efetividade) |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/integracoes.escuro.svg">
-  <img alt="Superfícies de integração e o laço do agente." src="docs/assets/diagramas/integracoes.claro.svg">
-</picture>
-
-A condição de parada não é "o agente disse que terminou". É o **próximo scan** não achar o que o anterior achou, com `coverage_complete` ainda verdadeiro. Um scanner que parou de rodar entre as rodadas invalida as duas, e aparece em `scanners_skipped` em vez de virar zero achados. Uma GitHub Action reutilizável ainda não existe. Detalhes, comandos e o contrato do bundle: [INTEGRACOES.md](docs/pt-BR/INTEGRACOES.md) e [AI-FIX-BUNDLE.md](docs/pt-BR/AI-FIX-BUNDLE.md).
-
-## Os scanners que vêm junto
-
-Quinze adapters implementam um mesmo Protocol `ScannerAdapter`. Nove são construídos pela fábrica do scan; mais quatro só pela trilha OSINT (que também roda Gitleaks e Trufflehog); dois estão implementados e testados mas não ligados.
-
-| Adapter | Scanner | Tipo | Ligado por |
-| --- | --- | --- | --- |
-| `semgrep_adapter` | Semgrep | **SAST**: lê o código | fábrica do scan |
-| `nmap_adapter` | Nmap | Rede | fábrica do scan |
-| `zap_adapter` | OWASP ZAP | Aplicação web (DAST) | fábrica do scan |
-| `nuclei_adapter` | Nuclei | Varredura por templates | fábrica do scan |
-| `trivy_adapter` | Trivy | Container, IaC, sistema de arquivos | fábrica do scan |
-| `checkov_adapter` | Checkov | IaC mal configurado | fábrica do scan |
-| `gitleaks_adapter` | Gitleaks | Segredos | fábrica do scan e OSINT |
-| `trufflehog_adapter` | Trufflehog | Segredos verificados | fábrica do scan e OSINT |
-| `greenbone_adapter` | Greenbone / OpenVAS | Vulnerabilidades de rede | fábrica do scan |
-| `dnstwist_adapter` | dnstwist | Typosquatting | OSINT |
-| `subdomain_takeover_adapter` | subfinder, httpx, nuclei | Tomada de subdomínio | OSINT |
-| `shodan_adapter` | Shodan | Exposição na internet | OSINT |
-| `github_exposure_adapter` | GitHub Search | Vazamento de código e segredo | OSINT |
-| `censys_adapter` | Censys | Exposição na internet | **não ligado** |
-| `kube_bench_adapter` | kube-bench | CIS Kubernetes | **não ligado** |
-
-Os dois últimos são contabilidade honesta: implementados e com teste unitário, e **nenhum caminho de produção constrói eles hoje**. Quais scanners cada perfil roda, e as opções que cada um aceita: [REFERENCIA.md](docs/pt-BR/REFERENCIA.md). Para adicionar um: [ESTENDER.md](docs/pt-BR/ESTENDER.md).
-
-**O SAST funciona com a saída de rede fechada.** O `--config auto` do Semgrep é incompatível com o `--metrics off` que este projeto usa por soberania de dados, e os pacotes `p/...` são baixados a cada scan, o que dá **zero regras** em silêncio numa rede restrita. A imagem leva o conjunto `semgrep-rules` (Semgrep Rules License v1.0, veja o [NOTICE](NOTICE)) em `/opt/semgrep-rules`, fixado por commit e validado no build. O Nuclei recebe o mesmo tratamento pelo outro lado: o build da imagem conta os templates e **reprova abaixo de 2000**.
-
-## O que mantém ele honesto
-
-| Situação | O que o adapter faz | O que o relatório diz |
-| --- | --- | --- |
-| Rodou, não achou nada | devolve `[]` | nenhum achado, cobertura completa |
-| Não deu para verificar | levanta `ScanIntegrityError` | listado em `scanners_skipped`, `coverage_complete: false` |
-| Verificou só em parte | preenche `RawResults.coverage_gaps` | um achado **INFO** dando nome à lacuna |
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/codigo.escuro.svg">
-  <img alt="O ciclo de vida do adapter e o contrato do silêncio." src="docs/assets/diagramas/codigo.claro.svg">
-</picture>
-
-Dois gates na CI seguram as duas metades dessa promessa, e **os dois foram validados por teste de mutação** (quebrar o código de propósito e confirmar que o gate reprova):
-
-- **`silencio`** ([`scripts/check_no_silence.py`](scripts/check_no_silence.py)) lê a AST dos adapters e recusa um `except` no ciclo do scan que termina em resultado vazio, um `poll()` que decide por `task.done()` sem ler `task.result()`, e um payload de sucesso fabricado. `# silencio-ok: motivo` é a única passagem, e o motivo escrito é o que denuncia se um silêncio de verdade passar um dia.
-- **`efetividade`** (`tests/integration/test_efetividade_e2e.py`) monta um repositório com defeitos conhecidos (injeção de comando, SQL por taint, `pickle`, MD5, Flask com `debug=True`, bucket S3 público, security group `0.0.0.0/0`, disco sem cifra), roda a esteira inteira e exige achado real de cada camada, enquanto confere que um scanner ausente aparece como pulado.
-
-### Quão boa ela é, medido
-
-Teste verde diz que o código faz o que promete. Não diz quanto a ferramenta acha. A régua de efetividade (`scripts/regua.py`, `tests/regua/`) mede isso contra gabaritos, toda noite contra o shield de produção e em todo pull request no CI. Camada cujo scanner não rodou sai "não medida", nunca verde. Medido em 20/11/2026:
-
-| O quê | Gabarito | Resultado |
-| --- | --- | --- |
-| SAST, 8 linguagens (Python, JS, TS, Java, Go, PHP, Ruby, C#) | nosso: 38 defeitos plantados e 13 controles limpos, uma camada por linguagem | 38/38, CWE certa em todos, 0 falso positivo |
-| IaC (Terraform, Kubernetes, Dockerfile) | nosso: 9 configurações erradas plantadas | 9/9 |
-| Dependências (npm, pip, Go, Maven, Bundler) | nosso: 5 CVEs conhecidas (o Log4Shell entre elas) e um lockfile limpo | 5/5, 0 falso positivo |
-| Imagem de container | uma imagem antiga e pinada, 4 CVEs conhecidas | 4/4 |
-| Segredos | 4 credenciais geradas num histórico git de verdade | 4/4 |
-| DAST no nosso alvo de laboratório | XSS, SQLi, injeção de comando, path traversal, open redirect, flags de cookie, `.git` e `.env` expostos, cada um com a versão segura | ZAP 7/7 (1 falso positivo: DOM XSS numa página sem JavaScript), nuclei 2/2, nmap 1/1 |
-| **DAST no OWASP Juice Shop** (de terceiros) | 9 falhas documentadas alcançáveis sem login | ZAP 3/7, nuclei 1/2 |
-| **SAST no OWASP Benchmark** (de terceiros; nota = acerto menos falso positivo por categoria, 0 é chutar) | Python, 1.230 casos | **+24%** (59% de acerto, 34% de falso positivo); zero acerto em LDAP, XPath e trust boundary |
-| | Java, 2.740 casos | **+44%** (88% de acerto, 44% de falso positivo) |
-| Triagem da IA numa amostra do Benchmark (modelo local no DGX) | 60 achados reais e 60 falsos positivos conhecidos | descartou 3% dos falsos positivos e 0% dos reais |
-
-As duas linhas de terceiros são as honestas: os nossos gabaritos foram escritos junto com o ruleset e mostram que a ferramenta acha o que plantamos. Os números externos mostram onde ela é fraca (precisão de taint em Python, endpoint atrás de login e com corpo JSON no DAST, uma triagem de IA segura mas que quase não tira ruído), e as linhas de base são catraca: só sobem. O que a régua pegou no primeiro dia, e está consertado: projeto só em TypeScript rodava 13 regras e não achava nada; injeção de comando em Java e C# e o `InsecureSkipVerify` do Go não tinham regra; execução de comando saía classificada como injeção de código; o ZAP compartilhado vazava o header de autenticação de um usuário para os scans de outros, o re-scan não percorria a aplicação e o alerta velho voltava depois do conserto. Detalhes em [docs/pt-BR/CRITERIOS-DE-TESTE.md](docs/pt-BR/CRITERIOS-DE-TESTE.md#a-régua-de-efetividade).
-
-**E o gate tem gate.** Uma auditoria adversarial burlou a primeira versão de quatro jeitos e reintroduziu o silêncio no adapter do nmap com a CI verde. As quatro viraram `tests/unit/test_gate_do_silencio.py`, e o gate foi endurecido contra cada uma. A regra inteira, com os nove casos históricos por trás dela, está em [`.claude/rules/60-contrato-do-silencio.md`](.claude/rules/60-contrato-do-silencio.md).
-
-## Dentro do RoqueOS
-
-O RoqueShield também é um app dentro do [RoqueOS](https://roqueos.com.br): só para admin, rodando em container, com acompanhamento do scan ao vivo por SSE, configuração guiada do provedor de IA, trilha de auditoria imutável e segredos cifrados. O servidor do RoqueOS sobe a stack pelo Docker e faz proxy reverso da API, injetando o token de serviço do lado do servidor, então **o navegador nunca vê uma credencial.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/telas.escuro.svg">
-  <img alt="As telas do RoqueShield dentro do RoqueOS (diagrama de interface, não captura de tela)." src="docs/assets/diagramas/telas.claro.svg">
+  <img alt="As superfícies de integração e o laço do agente." src="docs/assets/diagramas/integracoes.claro.svg">
 </picture>
 
 ## Estado do projeto
@@ -245,17 +143,18 @@ O RoqueShield também é um app dentro do [RoqueOS](https://roqueos.com.br): só
 | Hermes contra o Juice Shop do lab | 3 desafios resolvidos em 1.800 s, contra 1 do laço com coleira em 319 s, mesmo modelo local | `scripts/placar_agentes.py`, uma rodada de cada, só dificuldade 1, 05/12/2026 |
 | Cada conserto de segurança da revisão da 0.5.1 | cada um com um teste que reprova quando o conserto sai (teste de mutação) | [CHANGELOG.md](CHANGELOG.md) (em inglês) |
 | Instalador em Linux com desktop e no Windows WSL | **não rodado numa máquina de verdade** | a abertura do navegador usa `xdg-open` e `wslview`/`explorer.exe`, lida só no código |
+| Quanto ele acha | SAST 38/38 no nosso gabarito de 8 linguagens; OWASP Benchmark **+24%** (Python) e **+44%** (Java); ZAP 3/7 no Juice Shop | `scripts/regua.py`, 20/11/2026; tabela inteira no [CRITERIOS-DE-TESTE.md](docs/pt-BR/CRITERIOS-DE-TESTE.md#a-régua-de-efetividade) |
 
 Ainda não há promessa de compatibilidade entre versões menores.
 
 ## Limites conhecidos
 
+- **O motor Hermes ainda não tem perímetro de rede.** O escopo é conferido uma vez, antes do lançamento; depois disso nada impede que ele alcance outro host, e a chave do modelo entra no container operador. Ligue só onde toda investigação ao vivo pode agir sobre o alvo. Lista completa: [HERMES.md §8](docs/pt-BR/HERMES.md#8-limites-conhecidos).
+- **A coleira é defesa em profundidade, não sandbox.** Ligue o `AGENT_LIVE_EXECUTION` só num ambiente isolado.
+- **Dentro do container standalone todos os processos rodam com o mesmo usuário**: o isolamento entre motor, ZAP e Redis é por processo ([SECURITY.md](SECURITY.md)).
 - **A ajuda da CLI e as mensagens de erro da API estão em português.** A tela e a documentação estão em inglês e em português do Brasil.
-- **Dentro do container standalone, todos os processos rodam com o mesmo usuário.** O isolamento entre motor, ZAP e Redis é por processo, não por usuário; veja o [SECURITY.md](SECURITY.md).
-- **A coleira do agente é defesa em profundidade, não sandbox.** Ligue o `AGENT_LIVE_EXECUTION` só num ambiente isolado.
-- **O motor Hermes ainda não tem perímetro de rede e ignora o `dry_run`.** O escopo dele é conferido uma vez, antes do lançamento. A lista completa está no [docs/pt-BR/HERMES.md](docs/pt-BR/HERMES.md#8-limites-conhecidos).
-- **O Nuclei é o passo lento**: uns 8 minutos no Juice Shop.
-- **Dois adapters não estão ligados** (Censys, kube-bench), e a renderização de PDF no servidor (`render_pdf()`) não tem quem chame: o PDF da tela é montado no navegador.
+- **O Nuclei é o passo lento**: uns 8 minutos no Juice Shop. **O DAST é fraco atrás de login** e em endpoint JSON, como mostram os números do Juice Shop.
+- **Dois adapters não estão ligados** (Censys, kube-bench), e ainda não há GitHub Action reutilizável: a CI usa os códigos de saída da CLI.
 
 ## Documentação
 
@@ -269,12 +168,12 @@ Tudo começa no [docs/pt-BR/INDEX.md](docs/pt-BR/INDEX.md). Todo documento exist
 | Ver como ele é por dentro | [ARQUITETURA.md](docs/pt-BR/ARQUITETURA.md) |
 | Entender o agente Hermes e os subagentes | [HERMES.md](docs/pt-BR/HERMES.md) |
 | Consultar um comando, rota, variável ou opção | [REFERENCIA.md](docs/pt-BR/REFERENCIA.md) |
-| Ligar num agente ou numa esteira | [INTEGRACOES.md](docs/pt-BR/INTEGRACOES.md) e [AI-FIX-BUNDLE.md](docs/pt-BR/AI-FIX-BUNDLE.md) |
+| Ligar num agente, na IDE ou numa esteira | [INTEGRACOES.md](docs/pt-BR/INTEGRACOES.md) e [AI-FIX-BUNDLE.md](docs/pt-BR/AI-FIX-BUNDLE.md) |
 | Saber o que ele protege | [MODELO-DE-AMEACAS.md](docs/pt-BR/MODELO-DE-AMEACAS.md) |
 | Mexer no código | [DESENVOLVIMENTO.md](docs/pt-BR/DESENVOLVIMENTO.md), [CRITERIOS-DE-TESTE.md](docs/pt-BR/CRITERIOS-DE-TESTE.md), [ESTENDER.md](docs/pt-BR/ESTENDER.md) |
 | Achar um termo | [GLOSSARIO.md](docs/pt-BR/GLOSSARIO.md) |
 
-**Sobre o nome.** O produto é **RoqueShield**, a imagem é `roqueribeiro1988/roqueos-shield` e o cliente é `roqueshield`. Algumas partes internas ainda levam o nome antigo `cai`: o pacote Python (`cai-orchestrator`), o comando de desenvolvimento `cai`, e o prefixo `cai-` dos containers do compose de desenvolvimento. Instalações do RoqueOS referenciam esses nomes, então eles só mudam com um caminho de migração.
+**Sobre o nome.** O produto é **RoqueShield**, a imagem é `roqueribeiro1988/roqueos-shield` e o cliente é `roqueshield`. Algumas partes internas ainda levam o nome antigo `cai` (o pacote Python `cai-orchestrator`, o comando de desenvolvimento `cai`, os containers `cai-` do compose de desenvolvimento), da época em que o agente era feito sobre o [framework CAI](https://github.com/aliasrobotics/cai); a história está na [ARQUITETURA §14](docs/pt-BR/ARQUITETURA.md#14-decisões-de-design).
 
 ## Contribuir, segurança e licença
 
