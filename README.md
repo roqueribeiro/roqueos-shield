@@ -137,7 +137,7 @@ Before anything runs against a target, the target passes a scope check in code (
 | --- | --- | --- |
 | Test suite (`pytest`) | **1098 pass, 0 fail**, 22 skipped | Linux, Python 3.13, 2026-12-10 |
 | Continuous integration | green on `main`: lint, types, tests, the silence and effectiveness gates, docs, diagrams, both images build, the standalone UI end to end | GitHub Actions on every pull request |
-| Published images | `v0.7.17` and `v0.7.17-standalone`, amd64 and arm64; operator image `roqueos-shield-operador:v0.7.17`, amd64 | Docker Hub tag list, read 2026-12-10 |
+| Published images | `v0.7.19` and `v0.7.19-standalone`, amd64 and arm64; operator image `roqueos-shield-operador:v0.7.18`, amd64 | Docker Hub tag list, read 2026-12-10 22:10 UTC |
 | One-command install and first run | installer, first-run code, allowing a lab target, a Web scan of OWASP Juice Shop (49 findings, 8m35s to 13m), the four result tabs, the PDF, `--update` keeping data and port | macOS, release candidate image, 2026-11-07 |
 | Inside RoqueOS | RoqueOS server 1.56.2 deploys engine and operator `v0.7.16` with the Hermes engine on, three subagents seen closing in the live graph | deployment record of 2026-12-07; not measured again for this README |
 | Hermes against the lab Juice Shop | 3 challenges solved in 1,800 s, against 1 for the leashed loop in 319 s, same local model | `scripts/placar_agentes.py`, one run each, difficulty 1 only, 2026-12-05 |
