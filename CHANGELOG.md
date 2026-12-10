@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **O Hermes e os subagentes documentados contra o código.** Doc novo `docs/HERMES.md` (com o par `docs/pt-BR/HERMES.md`): quando a investigação usa o Hermes, o caminho de uma investigação, como os subagentes são criados (`delegate_task`, até 4 por delegação, um nível), ciclo de vida, o que os limita, como se comunicam, o grafo ao vivo, a parada, o contrato HTTP do runner, configuração, auditoria e limites conhecidos. A arquitetura, o README, a referência, o glossário, o modelo de ameaças e o "quando quebra" deixam de dizer que o Hermes é "fase 0" fora da rota de investigação. Os limites que a doc agora declara: o `dry_run` não segura o Hermes (`--yolo` sempre), não há perímetro de egress, não há `investigate.commands` para execução do Hermes, a chave do modelo entra no ambiente do processo no container do operador, e o veredito não chega ao `final_assessment` do `POST` (o agregador guarda objeto, o adaptador lê string). Diagrama novo `hermes-subagentes`, gerado por `scripts/diagrams/d10_hermes.py`, com os números lidos do código (teto de filhos do Dockerfile, teto de turnos, intervalos e prazos), então o `--check` do CI reprova quando o código muda e o desenho não. O `agente-kali` passa a mostrar os dois motores. O estado do projeto no README sai da 0.5.1 para a 0.7.17, com a suíte medida hoje (1098 passam, 22 pulados).
+
 ## [0.7.17] - 2026-12-08
 
 ### Fixed

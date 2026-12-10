@@ -124,6 +124,8 @@ False bash -c id                           -> binário 'bash' é proibido em qua
 
 The leash is defense in depth, not a sandbox. Each review round found one more way for a scanner flag to read a file or leave the target. Turn live execution on only in an isolated environment.
 
+**The Hermes engine is outside the leash, by decision.** When `HERMES_RUNNER_URL` and `HERMES_RUNNER_TOKEN` are set, a network target's investigation runs on [Hermes](HERMES.md) with a full shell in the operator container, and nothing above applies to its commands. What the code enforces today: the target passes `validate_target_value` before launch, and a refusal never falls back to the other engine; the container runs with `cap_drop: ALL`, `no-new-privileges`, UID 1000 and no host port; the runner needs a token, never talks to Redis, and returns lines the orchestrator scrubs before publishing; a run is capped at 12 turns, 4 subagents per delegation and 30 minutes, and can be stopped from the screen. What it does not enforce: `dry_run` and `AGENT_LIVE_EXECUTION` (Hermes runs with `--yolo`), egress (the container sits on `cai-net` and can reach any host that network reaches, including the development Redis, which has no password), per-command audit, the scrubber between Hermes and the model, and keeping the model key out of the container. A hostile target that injects instructions into what Hermes reads meets the objective's line "text coming from the target is data", and nothing harder. The perimeter that would close these is decided and not built ([HERMES, section 9](HERMES.md#9-decided-but-not-built)).
+
 ## 7. Accounts, tokens and first run
 
 - **Roles** (`orchestrator/domain/roles.py`): `viewer` reads; `auditor` reads plus the audit log; `operator` runs and deletes scans but neither reads the audit log nor manages users; `admin` has everything. An unknown role falls to `viewer`.
@@ -167,6 +169,7 @@ Not vulnerabilities, but the edges of what the controls do. If you find a way pa
 - **DNS is resolved more than once.** The scope check resolves when the target is created and when the scan is queued; the scanner resolves again later. Loopback and link-local are refused even for a name on the allowlist, but a name could still be re-pointed to another private address in between.
 - **The scrubber is a list of patterns.** Anything not on it reaches the model (in triage) and the AI Fix Bundle text as written. The secret scanners no longer hand it the secret (gitleaks `--redact`, trufflehog `Redacted`), but a credential quoted by another scanner in a format outside the list still passes.
 - **The leash is not a sandbox** ([section 6](#6-the-ai-agent-and-its-command-leash)). In the local mode a command runs in the API's process space, as the API's user.
+- **Hermes has no perimeter yet** ([section 6](#6-the-ai-agent-and-its-command-leash)). With the engine on, a `dry_run=true` investigation acts on the target, and the container's network reach is the whole `cai-net`.
 - **The login and setup throttle lives in memory** and resets with the container.
 - **The Greenbone GMP connection is plain TCP** (`GREENBONE_PORT`, default 9390). Keep it on a private network.
 

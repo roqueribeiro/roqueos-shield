@@ -194,7 +194,8 @@ Permission `public` means no credential; `any` means any valid credential.
 | reports | `POST /reports/{scan_id}/export/defectdojo` | `scans:run` | Exports to DefectDojo (`DEFECTDOJO_URL`, `DEFECTDOJO_API_KEY`). Writes `scan.export.defectdojo` to the audit trail before sending |
 | exposure | `POST /exposure/scan` | `scans:run` | Queues the OSINT pipeline (`company_name`, `domains`, `github_orgs`, `dorks`). Writes `exposure.scan` to the audit trail before queueing |
 | audit | `GET /audit` | `audit:read` | The audit trail, newest first. Filters `action`, `actor`, `resource_id`, `authorization_ref`, `since`; `offset`, `limit` (1 to 500, default 100). Read only |
-| investigate | `POST /investigate/{finding_id}` | `scans:run`; `dry_run=false` also needs `config:manage` and `AGENT_LIVE_EXECUTION=true` | The investigation agent on one finding. Body: `instructions`, `dry_run` (default `true`), `max_steps` (default 10) |
+| investigate | `POST /investigate/{finding_id}` | `scans:run`; `dry_run=false` also needs `config:manage` and `AGENT_LIVE_EXECUTION=true` | The investigation agent on one finding. Body: `instructions`, `dry_run` (default `true`), `max_steps` (default 10, capped at 12). Runs on Hermes or on the leashed loop ([HERMES](HERMES.md#2-when-the-investigation-uses-hermes)); on Hermes, `dry_run` does not stop execution |
+| investigate | `POST /investigate/{finding_id}/stop` | `scans:run` | Stops the live investigation of that finding, without touching the scan; on Hermes it reaches the process inside the operator container. Audited as `investigate.cancel`. 404 when no recent live investigation |
 | approvals | `GET /approvals[?status=&offset=&limit=]` | `commands:approve` | Command approvals (mode `ask`), newest first, paginated (`limit` 1 to 500, default 100); a pending request past its timeout is marked `expired` on read. Not wired to execution yet: see ARCHITECTURE section 8 |
 | approvals | `POST /approvals/{id}/approve`, `POST /approvals/{id}/deny` | `commands:approve` | Decides a pending command. Four eyes (`APPROVAL_FOUR_EYES`) blocks the proposer approving their own, the `APP_TOKEN` service principal, and a request with no proposer (403); already decided or expired is 409. Audited |
 | approvals | `GET /approvals/{id}/command` | `commands:approve` | The exact command that will run, without redaction, for whoever approves it; the read is audited (`command.read`). When `command_redacted` is `true` the listing shows a redacted text, and approving a redacted command whose original was not kept (no `SECRETS_KEY`) answers 409 |
@@ -207,7 +208,7 @@ Permission `public` means no credential; `any` means any valid credential.
 | users | `PATCH /users/{id}/role`, `POST /users/{id}/deactivate`, `POST /users/{id}/rotate-token`, `PUT /users/{id}/password` | `users:manage` | 409 `é o último admin ativo` (it is the last active admin) protects the last admin |
 | ui | `GET /ui/api/scans`, `GET /ui/api/scans/{id}`, `GET /ui/api/findings`, `GET /ui/api/ai-runs`, `GET /ui/api/ai-runs/stats` | `scans:read` | The aggregated reads the screen, the CLI and MCP use. The scan detail carries the coverage fields |
 | ui | `GET /ui/api/scans/{id}/ai-live` | `scans:read` | The AI triage as the model writes it: one entry per call with state, time to first token, what was asked (`pedido`), reasoning, answer and, once reconciled, the result per finding (`resultado`), all scrubbed. Ephemeral, from Redis; `disponivel: false` when Redis does not answer |
-| ui | `GET /ui/api/findings/{id}/agent-live` | `scans:read` | The latest investigation of the finding, step by step: thought, command with phase and hypothesis, the leash's decision with scrubbed output, verdict. Ephemeral, from Redis; `investigacao: null` when the finding was not investigated in the last hours |
+| ui | `GET /ui/api/findings/{id}/agent-live` | `scans:read` | The latest investigation of the finding, step by step: thought, command with phase and hypothesis, the leash's decision with scrubbed output, verdict; on Hermes, also `ferramenta` and `delegacao` steps with one entry per subagent ([HERMES](HERMES.md#45-the-live-graph)). Ephemeral, from Redis; `investigacao: null` when the finding was not investigated in the last hours |
 | ui | `GET /ui/api/events[?scan_id=]` | `scans:read` | Server-Sent Events: live logs and phases. `?token=` is accepted only here and only with the `APP_TOKEN` |
 | mcp | `POST /mcp` | any | MCP over HTTP ([section 5](#5-mcp-server)). `GET /mcp` answers 405 |
 
@@ -277,11 +278,11 @@ The AI and scope fields can also be set in the screen (`app_settings` table). **
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `AGENT_ENABLED` | `true` | The ReAct loop with real tools. `false` falls back to a single-prompt opinion |
+| `AGENT_ENABLED` | `true` | The agent engines (Hermes and the ReAct loop with real tools). `false` falls back to a single-prompt opinion |
 | `AGENT_EXECUTOR` | `auto` | Where the agent's commands run: `auto` (the `cai-kali-toolbox` container if it is up, else in-process), `kali` or `local`. The leash is the same in both |
 | `AGENT_LIVE_EXECUTION` | `false` | Allows `dry_run=false`. Off, the agent only plans and shows the commands |
-| `HERMES_RUNNER_URL` | _(empty)_ | The thin runner inside the kali-toolbox that launches Hermes and streams its subagents back. Empty turns the live-Hermes engine off. Internal URL, e.g. `http://cai-kali-toolbox:8731` |
-| `HERMES_RUNNER_TOKEN` | _(empty)_ | Authenticates the orchestrator to the runner; the same value goes in the kali-toolbox environment. No secret or Redis ever enters the operator container |
+| `HERMES_RUNNER_URL` | _(empty)_ | The thin runner inside the kali-toolbox that launches Hermes and streams its subagents back. Empty turns the Hermes engine off. Internal URL, e.g. `http://cai-kali-toolbox:8731`. Hermes also needs `LLM_API_BASE` |
+| `HERMES_RUNNER_TOKEN` | _(empty)_ | Sent as `X-Runner-Token`; the same value goes in the kali-toolbox environment, where it also decides whether the runner starts. Neither Redis nor database credentials go to the operator container; the model key does, in the Hermes process environment for each run ([HERMES](HERMES.md#8-known-limits)) |
 
 ### Scope and compliance
 
@@ -345,6 +346,8 @@ The AI and scope fields can also be set in the screen (`app_settings` table). **
 | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | `roqueshield` (CLI and stdio MCP) | When the shield sits behind Cloudflare Access (a CI outside the network reaching a public hostname), the service token sent as `CF-Access-Client-Id` and `CF-Access-Client-Secret` on every request. Both or neither; read from the environment only, never from the saved config |
 | `XDG_CONFIG_HOME` | `roqueshield` CLI | Base of the config file |
 | `SHIELD_VERSION`, `POSTGRES_PASSWORD` | `docker/compose.prod.yml` | Image tag and Postgres password of the production compose |
+| `HERMES_RUNNER_TOKEN`, `HERMES_RUNNER_PORT` | `runner.py` in the operator container | With the token, the container starts the runner on the port (default `8731`); without it, `sleep infinity`. The runner refuses to start without a token |
+| `HERMES_DELEGATION_DIR` | `runner.py` in the operator container | Where Hermes writes the subagent transcripts. Default `~/.hermes/cache/delegation/live` |
 
 ## 7. Scanners and their options
 

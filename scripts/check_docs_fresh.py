@@ -270,6 +270,7 @@ PARES: dict[str, str] = {
     "docs/DEVELOPMENT.md": "docs/pt-BR/DESENVOLVIMENTO.md",
     "docs/TESTING.md": "docs/pt-BR/CRITERIOS-DE-TESTE.md",
     "docs/EXTENDING.md": "docs/pt-BR/ESTENDER.md",
+    "docs/HERMES.md": "docs/pt-BR/HERMES.md",
 }
 # Os READMEs têm o seletor de idioma no próprio cabeçalho, não a linha em itálico.
 _SEM_LINHA_DE_IDIOMA = {"README.md", "README.pt-BR.md"}

@@ -1,4 +1,4 @@
-"""Kali toolbox e o agente CAI dentro dele."""
+"""Kali toolbox, os dois motores do agente e a coleira do laço próprio."""
 
 from .c4lib import *
 
@@ -12,16 +12,16 @@ def draw(theme):
     title_block(
         c,
         tr(
-            "RoqueShield: o Kali e o agente CAI dentro dele",
-            "RoqueShield: Kali and the CAI agent inside it",
+            "RoqueShield: o Kali e o agente dentro dele",
+            "RoqueShield: Kali and the agent inside it",
         ),
         tr(
-            "Um sidecar Kali com as ferramentas, e um agente que executa nele sob coleira. "
-            "O que está pintado como stub é stub: a coleira e o executor existem e são "
-            "testados; o container cai-expert, não.",
-            "A Kali sidecar with the tools, and an agent that runs commands in it on a leash. "
-            "What is drawn as a stub is a stub: the leash and the executor exist and are "
-            "tested; the cai-expert container is not.",
+            "Um sidecar Kali com as ferramentas e dois motores: o Hermes, com shell no "
+            "container (ver o diagrama hermes-subagentes), e o laço próprio, que executa "
+            "sob a coleira desenhada aqui. O container cai-expert é stub.",
+            "A Kali sidecar with the tools and two engines: Hermes, with a shell in the "
+            "container (see the hermes-subagents diagram), and the project's own loop, which "
+            "runs under the leash drawn here. The cai-expert container is a stub.",
         ),
     )
     brand(c)
@@ -42,11 +42,11 @@ def draw(theme):
                 color=P["kali"],
                 desc=tr(
                     "A base é a rolling, não a kali-linux-large: o metapacote grande passa de "
-                    "12 GB e traz centenas de ferramentas que ninguém chama. Aqui entram 19, "
-                    "escolhidas uma a uma.",
+                    "12 GB e traz centenas de ferramentas que ninguém chama. Aqui entra um "
+                    "conjunto escolhido uma a uma.",
                     "The base is rolling, not kali-linux-large: the large metapackage is over "
-                    "12 GB and brings hundreds of tools nobody calls. Here 19 go in, picked "
-                    "one by one.",
+                    "12 GB and brings hundreds of tools nobody calls. Here a set goes in, "
+                    "picked one by one.",
                 ),
             ),
         ],
@@ -80,6 +80,14 @@ def draw(theme):
                 "dnstwist · gvm-tools + python-gvm (Greenbone GMP client)",
             ),
             P["violet"],
+        ),
+        (
+            tr("Agente e exploração", "Agent and exploitation"),
+            tr(
+                "Hermes Agent (pinado por tag e commit) · metasploit-framework · runner.py",
+                "Hermes Agent (pinned by tag and commit) · metasploit-framework · runner.py",
+            ),
+            P["accent"],
         ),
     ]:
         c.text(X1 + 22, y + 20, titulo, size=12, weight=650, fill=cor)
@@ -120,7 +128,7 @@ def draw(theme):
         W1,
         y - 202,
         tr("a imagem", "the image"),
-        tr("19 ferramentas", "19 tools"),
+        "kali-toolbox",
         color=P["kali"],
     )
     y1 = y
@@ -227,10 +235,11 @@ def draw(theme):
         "▸",
         "POST /investigate/{finding_id}",
         tr(
-            "Sai do pipeline de scan. Pega UM achado e investiga a fundo, em vez de "
-            "triar todos por igual.",
-            "Steps out of the scan pipeline. Takes ONE finding and digs into it, instead "
-            "of triaging all of them the same way.",
+            "Pega UM achado e investiga a fundo. Com o runner do Hermes configurado e alvo "
+            "de rede, vai para o Hermes (diagrama hermes-subagentes); senão, o laço abaixo.",
+            "Takes ONE finding and digs into it. With the Hermes runner configured and a "
+            "network target it goes to Hermes (hermes-subagents diagram); otherwise, the "
+            "loop below.",
         ),
         color=P["cyan"],
     )
