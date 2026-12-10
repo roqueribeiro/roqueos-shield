@@ -25,7 +25,7 @@
 **RoqueShield puts the Kali toolset in the hands of an AI that attacks your own systems the way an intruder would, and tells you how far it got.** It is for whoever builds and runs their own apps, sites and servers and cannot pay a security team: one container with a web UI, a REST API, a CLI and an MCP server, running on local models, from the first line of code to production.
 
 > [!NOTE]
-> **Version 0.7.19, alpha.** Everything described here exists and has tests; what was measured, when and on what is in [Project status](#project-status). Interfaces and the database schema may still break between minor versions. Use it only against what you own or have written authorization to test ([SECURITY.md](SECURITY.md)).
+> **Version 0.7.21, alpha.** Everything described here exists and has tests; what was measured, when and on what is in [Project status](#project-status). Interfaces and the database schema may still break between minor versions. Use it only against what you own or have written authorization to test ([SECURITY.md](SECURITY.md)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/contexto.en.escuro.svg">
