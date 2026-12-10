@@ -97,7 +97,9 @@ The **New scan** screen checks the target on its first step and explains the blo
 | Local model configured, but it is not being used | `LLM_API_BASE` empty (the gateway goes to the cloud), the model name differs from the one loaded in LM Studio, or the container does not reach the host | set the endpoint to `http://host.docker.internal:1234/v1`, copy the model name exactly, and check `llm_local: ok` in `status` |
 | Local model fails and the triage fails, with `llm.cloud_fallback_blocked` in the log | `ALLOW_CLOUD_FALLBACK=false` forbids sending the findings to a cloud model when the local one fails | intended in a regulated environment. Fix the local model; do not turn the variable on to make the error go away |
 | A reasoning model (Qwen 3, DeepSeek R1) returns an empty answer | it spent the tokens thinking before answering | raise the context and output limits in LM Studio |
-| The investigation only plans and never runs commands | `AGENT_LIVE_EXECUTION=false`, the default | intended. Turning it on lets an admin run the planned commands for real |
+| The investigation only plans and never runs commands | `AGENT_LIVE_EXECUTION=false`, the default, on the leashed loop | intended. Turning it on lets an admin run the planned commands for real |
+| The investigation shows commands and no subagents, though the operator container is up | the Hermes engine is off: `HERMES_RUNNER_URL`, `HERMES_RUNNER_TOKEN` or `LLM_API_BASE` empty, or a code target | [HERMES, section 11](HERMES.md#11-when-it-breaks) |
+| A Hermes investigation ends `falhou` with "runner parou de responder /eventos" | the operator container stopped or restarted mid-run | start it again and rerun; more cases in [HERMES, section 11](HERMES.md#11-when-it-breaks) |
 
 ## 6. The container itself
 

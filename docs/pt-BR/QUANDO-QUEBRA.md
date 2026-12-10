@@ -97,7 +97,9 @@ A tela de **Novo scan** confere o alvo no primeiro passo e explica o bloqueio al
 | Modelo local configurado, mas não é usado | `LLM_API_BASE` vazio (o gateway vai para a nuvem), o nome do modelo diferente do carregado no LM Studio, ou o container não alcança o host | ponha o endpoint `http://host.docker.internal:1234/v1`, copie o nome do modelo exatamente, e confira `llm_local: ok` no `status` |
 | O modelo local falha e a triagem falha, com `llm.cloud_fallback_blocked` no log | `ALLOW_CLOUD_FALLBACK=false` proíbe mandar os achados para um modelo de nuvem quando o local falha | é o pretendido em ambiente regulado. Conserte o modelo local; não ligue a variável para o erro sumir |
 | Um modelo de raciocínio (Qwen 3, DeepSeek R1) devolve resposta vazia | gastou os tokens pensando antes de responder | aumente os limites de contexto e de saída no LM Studio |
-| A investigação só planeja e nunca executa comandos | `AGENT_LIVE_EXECUTION=false`, o padrão | é o pretendido. Ligar deixa um admin executar de verdade os comandos planejados |
+| A investigação só planeja e nunca executa comandos | `AGENT_LIVE_EXECUTION=false`, o padrão, no laço com coleira | é o pretendido. Ligar deixa um admin executar de verdade os comandos planejados |
+| A investigação mostra comandos e nenhum subagente, mesmo com o container do operador de pé | o motor Hermes está desligado: `HERMES_RUNNER_URL`, `HERMES_RUNNER_TOKEN` ou `LLM_API_BASE` vazio, ou alvo de código | [HERMES, seção 11](HERMES.md#11-quando-quebra) |
+| Uma investigação do Hermes termina `falhou` com "runner parou de responder /eventos" | o container do operador parou ou reiniciou no meio | suba de novo e rode outra vez; mais casos no [HERMES, seção 11](HERMES.md#11-quando-quebra) |
 
 ## 6. O próprio container
 

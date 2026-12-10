@@ -26,10 +26,10 @@
 > [!TIP]
 > **Chegou agora?** O [COMECAR.md](docs/pt-BR/COMECAR.md) leva de um comando a um scan Web terminado num alvo de laboratório, com as telas que você deve ver em cada passo. Um primeiro scan leva de 8 a 13 minutos.
 
-**O RoqueShield roda quinze scanners atrás de um contrato de adapter, faz a triagem do que eles acham com um LLM sobre evidência higienizada, deixa um agente confirmar o achado dentro de um sidecar Kali sob coleira, e entrega a correção a outro agente como um AI Fix Bundle.** Ele se instala como um container só, com tela web, API REST, CLI e servidor MCP, e se recusa a chamar de limpo um scan em que um scanner não rodou de verdade.
+**O RoqueShield roda quinze scanners atrás de um contrato de adapter, faz a triagem do que eles acham com um LLM sobre evidência higienizada, deixa um agente confirmar o achado dentro de um sidecar Kali (o Hermes com os subagentes dele, ou o laço próprio sob coleira), e entrega a correção a outro agente como um AI Fix Bundle.** Ele se instala como um container só, com tela web, API REST, CLI e servidor MCP, e se recusa a chamar de limpo um scan em que um scanner não rodou de verdade.
 
 > [!NOTE]
-> **Versão 0.5.1, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use contra ativo real só com autorização por escrito, sob os controles do [SECURITY.md](SECURITY.md) (em inglês).
+> **Versão 0.7.17, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use contra ativo real só com autorização por escrito, sob os controles do [SECURITY.md](SECURITY.md) (em inglês).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/contexto.escuro.svg">
@@ -41,7 +41,7 @@
 - [Começar em um minuto](#começar-em-um-minuto)
 - [Por que existe](#por-que-existe)
 - [Como funciona](#como-funciona)
-- [A coleira é a parte que importa](#a-coleira-é-a-parte-que-importa)
+- [Dois motores de agente, e o que segura cada um](#dois-motores-de-agente-e-o-que-segura-cada-um)
 - [Ligando em agentes, APIs e esteiras](#ligando-em-agentes-apis-e-esteiras)
 - [Os scanners que vêm junto](#os-scanners-que-vêm-junto)
 - [O que mantém ele honesto](#o-que-mantém-ele-honesto)
@@ -89,7 +89,7 @@ Todo o resto deste repositório existe para servir essa frase.
 | **Varrer** | A ferramenta certa para o tipo de alvo. Semgrep lê o código; Gitleaks e Trufflehog caçam segredo; Trivy cobre CVE em imagem e dependência; Checkov cobre IaC; ZAP e Nuclei sondam a aplicação rodando; Nmap e Greenbone cobrem a rede. | `orchestrator/adapters/` |
 | **Deduplicar** | Junção determinística por `deduped_key`, ficando a severidade mais alta. Uma credencial rotacionada não vira um achado só, porque a impressão digital diferencia. | `orchestrator/domain/dedup.py` |
 | **Triar** | Um LLM reclassifica a severidade, marca provável falso positivo, mapeia para OWASP e CWE e propõe remediação, sobre evidência que um scrubber de PII/PCI limpou antes. | `orchestrator/ai/analyzer.py` |
-| **Investigar** | Sob demanda, um agente pega um achado e tenta **confirmá-lo**: planeja comandos reais para o sidecar Kali, lê a saída, decide o próximo passo. Todo comando passa pela coleira antes. | `orchestrator/ai/agentic/` |
+| **Investigar** | Sob demanda, um agente pega um achado e tenta **confirmá-lo**. Com o container do operador configurado, o [Hermes](docs/pt-BR/HERMES.md) trabalha com shell e divide o caso em subagentes, desenhados ao vivo num grafo; senão, o laço próprio planeja comandos para o sidecar Kali e todo comando passa pela coleira antes. | `orchestrator/ai/agentic/` |
 | **Entregar** | Um **AI Fix Bundle** (IDs estáveis, prioridade, arquivo e linha, dicas de stack, passos de verificação) que o Claude Code, o Cursor ou um passo de CI consome para propor o patch. | `orchestrator/reporting/exporters/` |
 
 <picture>
@@ -99,25 +99,35 @@ Todo o resto deste repositório existe para servir essa frase.
 
 Containers, componentes, o ciclo de vida do adapter e a implantação estão no [ARQUITETURA.md](docs/pt-BR/ARQUITETURA.md).
 
-## A coleira é a parte que importa
+## Dois motores de agente, e o que segura cada um
 
 Se você pretende apontar isto para algo real, leia esta seção antes.
 
-O escopo do agente **não é uma frase no prompt.** Prompt não segura um processo que tem shell. É código em [`orchestrator/ai/agentic/executor.py`](orchestrator/ai/agentic/executor.py), conferido antes de cada comando:
+O `POST /investigate/{finding_id}` roda em um de dois motores, escolhido a cada pedido:
+
+- **Hermes**, quando `HERMES_RUNNER_URL`, `HERMES_RUNNER_TOKEN` e um `LLM_API_BASE` OpenAI-compatível estão definidos e o alvo é de rede. O [Hermes Agent](https://github.com/NousResearch/hermes-agent) roda dentro do container do operador com shell completo e o arsenal do Kali, e divide o trabalho em até quatro subagentes em paralelo; a tela desenha o orquestrador e cada subagente ao vivo, e um botão para a execução dentro do container. O alvo precisa passar na checagem de escopo antes de o Hermes ser lançado. **O que ainda não o segura:** não há perímetro de rede em volta do container, o `dry_run` não o contém (ele roda sempre com `--yolo`, então o `AGENT_LIVE_EXECUTION=false` não impede), e os comandos dele não vão um a um para a trilha de auditoria. Ligue só onde toda investigação pode agir sobre o alvo. Como os subagentes são criados, ciclo de vida, limites e comunicação: [docs/pt-BR/HERMES.md](docs/pt-BR/HERMES.md).
+- **O laço próprio**, em todos os outros casos, inclusive na imagem standalone, que não traz o container do operador. O escopo dele é segurado pela coleira abaixo.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/hermes-subagentes.escuro.svg">
+  <img alt="O Hermes e os subagentes: o orchestrator valida o escopo e lança, o runner no container do operador devolve linhas cruas, o Hermes delega a subagentes." src="docs/assets/diagramas/hermes-subagentes.claro.svg">
+</picture>
+
+No laço, o escopo do agente **não é uma frase no prompt.** Prompt não segura um processo que tem shell. É código em [`orchestrator/ai/agentic/executor.py`](orchestrator/ai/agentic/executor.py), conferido antes de cada comando:
 
 - uma lista de binários permitidos por fase, e para o `curl` uma lista de opções permitidas;
 - todo host, URL, IP e caminho no **argv inteiro** tem que ser o próprio alvo, conferido pelo mesmo validador que os scanners usam (loopback, metadado de nuvem e outras faixas internas são recusados mesmo que um nome da allowlist resolva para eles);
 - o `argv` vai como **lista** para o `asyncio.create_subprocess_exec`, nunca por shell, então não existe metacaractere para escapar;
 - flags que leem ou escrevem arquivo, redirecionam a conexão ou rodam script são recusadas, e o comando roda com ambiente mínimo e timeout duro.
 
-Por cima disso, a execução ao vivo vem **desligada**: com `AGENT_LIVE_EXECUTION=false` o agente só planeja e audita. Ligada, executar de verdade (`dry_run=false`) continua exigindo admin. Toda decisão, inclusive cada recusa, vai para a trilha de auditoria.
+Por cima disso, a execução ao vivo do laço vem **desligada**: com `AGENT_LIVE_EXECUTION=false` ele só planeja e audita. Ligada, executar de verdade (`dry_run=false`) continua exigindo admin. Toda decisão, inclusive cada recusa, vai para a trilha de auditoria.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/agente-kali.escuro.svg">
   <img alt="O sidecar Kali e a coleira do agente." src="docs/assets/diagramas/agente-kali.claro.svg">
 </picture>
 
-**De onde o agente veio**, dito aqui para ninguém precisar cavar o histórico: os agentes começaram em cima do [CAI, o framework Cybersecurity AI](https://github.com/aliasrobotics/cai). Hoje o laço é deste projeto: `litellm` mais o executor acima. O extra `agentic` que instalava o `cai-framework` saiu em 23/10/2026, porque a última versão dele (0.5.10) carrega a GHSA-4996-996j-2m9r e fixava `openai==1.75`, o que prendia o `litellm` numa versão vulnerável; nada importa o pacote mais. O container `cai-expert` é o que sobrou daquela época, e nada na esteira chama ele.
+**De onde o agente veio**, dito aqui para ninguém precisar cavar o histórico: os agentes começaram em cima do [CAI, o framework Cybersecurity AI](https://github.com/aliasrobotics/cai). Hoje o laço é deste projeto: `litellm` mais o executor acima, e desde a 0.7.12 o Hermes é o segundo motor. O extra `agentic` que instalava o `cai-framework` saiu em 23/10/2026, porque a última versão dele (0.5.10) carrega a GHSA-4996-996j-2m9r e fixava `openai==1.75`, o que prendia o `litellm` numa versão vulnerável; nada importa o pacote mais. O container `cai-expert` é o que sobrou daquela época, e nada na esteira chama ele.
 
 ## Ligando em agentes, APIs e esteiras
 
@@ -215,11 +225,12 @@ O RoqueShield também é um app dentro do [RoqueOS](https://roqueos.com.br): só
 
 | Item | Estado | Como foi medido |
 | --- | --- | --- |
-| Suíte de testes (`pytest`) | **610 passam, 0 falham**, 8 pulados | Linux, Python 3.13, 08/11/2026 |
+| Suíte de testes (`pytest`) | **1098 passam, 0 falham**, 22 pulados | Linux, Python 3.13, 10/12/2026 |
 | Integração contínua | verde na `main`: lint, tipos, testes, os gates de silêncio e efetividade, docs, diagramas, as duas imagens buildando, a tela standalone de ponta a ponta | GitHub Actions em todo pull request |
-| Imagens publicadas | `v0.5.1` e `v0.5.1-standalone`, amd64 e arm64, Trivy sem CRITICAL/HIGH com correção | `scripts/release-docker.sh`, 08/11/2026 |
+| Imagens publicadas | `v0.7.17` e `v0.7.17-standalone`, amd64 e arm64; imagem do operador `roqueos-shield-operador:v0.7.17`, amd64 | lista de tags do Docker Hub, lida em 10/12/2026 |
 | Instalação em um comando e primeiro uso | instalador, código de primeiro uso, liberar um alvo de laboratório, scan Web no OWASP Juice Shop (49 achados, de 8m35s a 13m), as quatro abas do resultado, o PDF, `--update` mantendo dados e porta | macOS, imagem candidata, 07/11/2026 |
-| Dentro do RoqueOS | o servidor do RoqueOS 1.37.3, que implanta a `v0.5.1`, está no ar nos servidores do RoqueOS | `/health` respondendo 1.37.3 em cada um, 08/11/2026 |
+| Dentro do RoqueOS | o servidor do RoqueOS 1.56.2 implanta motor e operador `v0.7.16` com o motor Hermes ligado, três subagentes vistos fechando no grafo ao vivo | registro de deploy de 07/12/2026; não medido de novo para este README |
+| Hermes contra o Juice Shop do lab | 3 desafios resolvidos em 1.800 s, contra 1 do laço com coleira em 319 s, mesmo modelo local | `scripts/placar_agentes.py`, uma rodada de cada, só dificuldade 1, 05/12/2026 |
 | Cada conserto de segurança da revisão da 0.5.1 | cada um com um teste que reprova quando o conserto sai (teste de mutação) | [CHANGELOG.md](CHANGELOG.md) (em inglês) |
 | Instalador em Linux com desktop e no Windows WSL | **não rodado numa máquina de verdade** | a abertura do navegador usa `xdg-open` e `wslview`/`explorer.exe`, lida só no código |
 
@@ -230,6 +241,7 @@ Ainda não há promessa de compatibilidade entre versões menores.
 - **A ajuda da CLI e as mensagens de erro da API estão em português.** A tela e a documentação estão em inglês e em português do Brasil.
 - **Dentro do container standalone, todos os processos rodam com o mesmo usuário.** O isolamento entre motor, ZAP e Redis é por processo, não por usuário; veja o [SECURITY.md](SECURITY.md).
 - **A coleira do agente é defesa em profundidade, não sandbox.** Ligue o `AGENT_LIVE_EXECUTION` só num ambiente isolado.
+- **O motor Hermes ainda não tem perímetro de rede e ignora o `dry_run`.** O escopo dele é conferido uma vez, antes do lançamento. A lista completa está no [docs/pt-BR/HERMES.md](docs/pt-BR/HERMES.md#8-limites-conhecidos).
 - **O Nuclei é o passo lento**: uns 8 minutos no Juice Shop.
 - **Dois adapters não estão ligados** (Censys, kube-bench), e a renderização de PDF no servidor (`render_pdf()`) não tem quem chame: o PDF da tela é montado no navegador.
 
@@ -243,6 +255,7 @@ Tudo começa no [docs/pt-BR/INDEX.md](docs/pt-BR/INDEX.md). Todo documento exist
 | Operar no dia a dia ou em produção | [OPERACAO.md](docs/pt-BR/OPERACAO.md) |
 | Entender uma falha | [QUANDO-QUEBRA.md](docs/pt-BR/QUANDO-QUEBRA.md) |
 | Ver como ele é por dentro | [ARQUITETURA.md](docs/pt-BR/ARQUITETURA.md) |
+| Entender o agente Hermes e os subagentes | [HERMES.md](docs/pt-BR/HERMES.md) |
 | Consultar um comando, rota, variável ou opção | [REFERENCIA.md](docs/pt-BR/REFERENCIA.md) |
 | Ligar num agente ou numa esteira | [INTEGRACOES.md](docs/pt-BR/INTEGRACOES.md) e [AI-FIX-BUNDLE.md](docs/pt-BR/AI-FIX-BUNDLE.md) |
 | Saber o que ele protege | [MODELO-DE-AMEACAS.md](docs/pt-BR/MODELO-DE-AMEACAS.md) |

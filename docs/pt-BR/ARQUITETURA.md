@@ -17,7 +17,7 @@ Sobre os nomes: **RoqueShield** é o produto. `cai` é o nome interno do motor e
 5. [O ciclo de vida do adapter e o contrato do silêncio](#5-o-ciclo-de-vida-do-adapter-e-o-contrato-do-silêncio)
 6. [A esteira do scan](#6-a-esteira-do-scan)
 7. [Triagem por IA e o scrubber](#7-triagem-por-ia-e-o-scrubber)
-8. [O agente, o sidecar Kali e a coleira](#8-o-agente-o-sidecar-kali-e-a-coleira)
+8. [O agente: Hermes, o laço com coleira e o sidecar Kali](#8-o-agente-hermes-o-laço-com-coleira-e-o-sidecar-kali)
 9. [Superfícies de integração](#9-superfícies-de-integração)
 10. [Escopo e autorização](#10-escopo-e-autorização)
 11. [A imagem standalone e o deploy](#11-a-imagem-standalone-e-o-deploy)
@@ -63,7 +63,7 @@ Fora da fronteira: os **alvos**, de sete tipos de ativo (`host`, `url`, `domain`
 | redis | `redis:7-alpine` | A fila do `arq` |
 | zap | `zaproxy/zap-stable` | DAST. Spider e varredura passiva; varredura ativa só com o profile `full` ou `active` |
 | trivy | `aquasec/trivy` em modo server | Imagem de container e dependência de repositório |
-| kali-toolbox | `docker/images/kali-toolbox/Dockerfile` | Sidecar opcional onde rodam os comandos do agente (seção 8) |
+| kali-toolbox | `docker/images/kali-toolbox/Dockerfile` | Sidecar opcional, o container do operador: o Hermes e o runner dele quando `HERMES_RUNNER_TOKEN` está definido, e onde rodam os comandos do laço com coleira (seção 8) |
 | greenbone, ollama, phoenix, caddy | `docker/compose.*.yml` | Opt-in: VAS de rede, LLM local, rastreio de chamadas de LLM, proxy TLS |
 
 A divisão que importa é **orchestrator contra worker**: a mesma imagem com outro entrypoint. É o que deixa o `POST /scans` responder `202` em milissegundos enquanto o scan leva meia hora.
@@ -88,7 +88,7 @@ O `docker/compose.agent.yml` declara um container `cai-expert` da época em que 
 | `jobs/pipelines.py` | `resolve_scanners`, a fábrica de adapters em `_build_adapters`, `_run_adapter` (o ciclo de vida) e `run_scan` |
 | `jobs/exposure.py` | A esteira OSINT, que instancia os adapters dela diretamente |
 | `adapters/` | 15 adapters implementando o Protocol `ScannerAdapter` de `adapters/base.py` |
-| `ai/` | `gateway.py` (litellm), `analyzer.py` (triagem), `agentic/` (o laço de investigação e a coleira), `observability.py` (ring buffer de log e SSE), `eventos.py` (o canal de eventos do worker para a API, pelo Redis), `ao_vivo.py` (a triagem enquanto o modelo escreve), `agente_ao_vivo.py` (cada tentativa da investigação enquanto acontece) |
+| `ai/` | `gateway.py` (litellm), `analyzer.py` (triagem), `agentic/` (os dois motores de investigação: o launcher, o parser do stream e o agregador ao vivo do Hermes, e o laço próprio com a coleira), `observability.py` (ring buffer de log e SSE), `eventos.py` (o canal de eventos do worker para a API, pelo Redis), `ao_vivo.py` (a triagem enquanto o modelo escreve), `agente_ao_vivo.py` (cada tentativa da investigação enquanto acontece) |
 | `reporting/` | `renderer.py` (HTML técnico e executivo), `compliance.py` (OWASP, PCI DSS, LGPD), `exporters/ai_bundle.py`, `exporters/defectdojo.py` |
 | `persistence/` | Modelos SQLModel e as migrations Alembic `0001` a `0014` |
 | `audit/logger.py` | `log_audit_event`, append-only |
@@ -206,20 +206,43 @@ Depois a API responde `202`, o `arq` enfileira o `run_scan_job` (job id `scan-<u
 
 **Deduplicação.** O `heuristic_dedup` é determinístico. Existe um `semantic_dedup`, por LLM, em `domain/dedup.py`, e a esteira não o chama.
 
-## 8. O agente, o sidecar Kali e a coleira
+## 8. O agente: Hermes, o laço com coleira e o sidecar Kali
+
+O `POST /investigate/{finding_id}` pega um achado e investiga a fundo, em um de dois motores. O `investigate_finding()` em `ai/agentic/cai_expert.py` escolhe a cada pedido:
+
+| Motor | Quando | O que o limita |
+| --- | --- | --- |
+| **Hermes** ([Hermes Agent](https://github.com/NousResearch/hermes-agent) no container do operador) | `AGENT_ENABLED`, `HERMES_RUNNER_URL` + `HERMES_RUNNER_TOKEN` e `LLM_API_BASE` definidos, e alvo de rede | a checagem de escopo antes do lançamento, o `cap_drop: ALL` do container, `--max-turns`, teto de 30 minutos; sem coleira por comando |
+| **O laço próprio** (litellm mais o executor) | nos outros casos, e quando o runner não responde | a coleira, o `dry_run`, o `AGENT_LIVE_EXECUTION` |
+| **Um parecer de prompt único** | `AGENT_ENABLED=false`, ou o laço levantou | sem execução |
+
+Alvo fora do escopo é recusa nos dois motores; nunca passa para o outro.
+
+### O Hermes e os subagentes
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagramas/hermes-subagentes.escuro.svg">
+  <img alt="O orchestrator valida o escopo e lança; o runner no container do operador roda o Hermes e devolve linhas cruas; o Hermes delega a subagentes que escrevem o próprio transcript" src="../assets/diagramas/hermes-subagentes.claro.svg">
+</picture>
+
+Decidido em 03/12/2026 e em produção dentro do RoqueOS desde a 0.7.16: o agente ganha um shell e o arsenal inteiro do Kali no lugar de uma allowlist de comandos, e o escopo deve ser segurado por um perímetro em volta do container. Quatro peças, cada uma com uma função. O `hermes_launcher.py` confere o alvo com `validate_target_value` antes de tudo, pede o lançamento ao runner, lê o runner a cada 0,8 s e publica o documento ao vivo no Redis. O `docker/images/kali-toolbox/runner.py`, dentro do container do operador, sobe `hermes chat --format stream-json --yolo`, acompanha os arquivos que o Hermes escreve por subagente e devolve toda linha crua por HTTP com token, sem porta no host; ele nunca fala com o Redis nem parseia nada. O `hermes_stream.py` parseia o stream e os transcripts dos subagentes, levantando numa linha ilegível. O `hermes_ao_vivo.py` agrega os eventos no mesmo documento ao vivo que o laço usa, com dois tipos novos de passo: `ferramenta` (uma chamada de ferramenta) e `delegacao` (um `delegate_task`, com uma entrada por subagente levando o objetivo e o contexto que ele recebeu, os passos internos ao vivo e o resultado). Quem decide delegar é o Hermes; a imagem deixa uma delegação abrir até 4 subagentes em paralelo, com um nível de profundidade. A tela desenha um nó por subagente. O `POST /investigate/{finding_id}/stop` alcança o processo dentro do container, e o runner, como PID 1, colhe os zumbis que o Hermes deixa.
+
+Como os subagentes são criados, o ciclo de vida, o que os limita, como se comunicam, o grafo ao vivo, a parada, o contrato HTTP do runner, a configuração e os limites estão no **[HERMES.md](HERMES.md)**. Três desses limites importam antes de ligar o motor: o `dry_run` não segura o Hermes (ele roda sempre com `--yolo`, então o `AGENT_LIVE_EXECUTION=false` não impede); ainda não há filtro de egress, então depois da checagem de escopo no lançamento o container alcança o que a `cai-net` alcança; e uma execução do Hermes não grava `investigate.commands` na trilha de auditoria.
+
+### O laço próprio e a coleira
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/diagramas/agente-kali.escuro.svg">
   <img alt="O sidecar Kali toolbox, a coleira do executor e o laço de investigação" src="../assets/diagramas/agente-kali.claro.svg">
 </picture>
 
-O `POST /investigate/{finding_id}` pega um achado e investiga a fundo. O `ai/agentic/cai_expert.py` roda um laço ReAct sobre o `complete_with_tools` (modelo `LLM_INVESTIGATION_MODEL`, ou `LLM_MODEL` quando vazio): o modelo propõe um comando pela ferramenta `run_command`, o executor decide, a saída volta ao contexto, e repete até o modelo chamar `conclude` ou chegar ao `max_steps` (padrão 10, teto 12). Com `AGENT_ENABLED=false`, ou se o laço levantar, cai para um prompt só, sem ferramenta.
+Quando o motor não é o Hermes, o `ai/agentic/cai_expert.py` roda um laço ReAct sobre o `complete_with_tools` (modelo `LLM_INVESTIGATION_MODEL`, ou `LLM_MODEL` quando vazio): o modelo propõe um comando pela ferramenta `run_command`, o executor decide, a saída volta ao contexto, e repete até o modelo chamar `conclude` ou chegar ao `max_steps` (padrão 10, teto 12). Com `AGENT_ENABLED=false`, ou se o laço levantar, cai para um prompt só, sem ferramenta.
 
 Quando o alvo do achado não é um host (tipo de ativo `repo`, `image` ou `k8s_resource`, ou um alvo `code://<projeto>/<arquivo>` de projeto enviado), o laço roda como revisor de código: o modelo recebe só o `conclude`, o prompt de sistema manda julgar o código da evidência (origem do dado, sanitização, alcance, caminho de exploração, conserto), e o executor recusa qualquer comando de rede contra esse alvo com um motivo que diz a causa. Antes da 0.7.9 o agente tentava `curl`, `nmap` e `whois` contra o nome do projeto e a coleira respondia com um erro de validação de projeto que enganava.
 
 **A investigação ao vivo** (`ai/agente_ao_vivo.py`). O `POST` só responde quando o agente termina, o que num modelo local leva minutos. Enquanto o laço roda, ele publica no Redis um documento por investigação (`rs:agente_ao_vivo:<id>`, mais `rs:agente_ao_vivo:achado:<finding_id>` apontando para a mais recente, os dois expirando em 6 horas), reescrito inteiro a cada passo: o que foi pedido ao agente (redigido), o estado (`pensando` enquanto espera o modelo, `agindo` com um comando na coleira, `concluida`, `falhou`), a volta e os passos em ordem, cada um com a volta em que nasceu: `pensamento` (o texto que o modelo escreveu antes de agir), `comando` (argv, fase, hipótese e a decisão da coleira: `pendente`, `recusado`, `planejado` em dry_run ou `executado` com o código de saída e a saída redigida, guardando os últimos 6.000 caracteres), `veredito`, `limite` e `erro`. O `GET /ui/api/findings/{id}/agent-live` lê o documento, e a tela desenha um grafo de tentativas (uma coluna por volta, um nó por comando, colorido pela decisão da coleira) sobre uma linha do tempo. Cada volta também vai ao modelo em streaming com o `scan_id` do scan, então o texto do modelo aparece palavra a palavra no painel ao vivo da triagem, marcado com a volta; o `stream_chunk_builder` remonta os `tool_calls` como a chamada sem stream faria. O navegador desiste de esperar o `POST` em 30 s e um proxy pode cortar antes, mas a investigação segue no processo da API e a tela acompanha até o estado publicado ser final. O documento ao vivo é janela, não registro: o que é auditado continua sendo o `investigate.run` e o `investigate.commands` no `audit_log`.
 
-**A execução real vem desligada.** O `dry_run` do pedido é `true` por padrão: os comandos são planejados e devolvidos, nunca executados. `dry_run=false` exige `AGENT_LIVE_EXECUTION=true`, que é `false` por padrão, e quem chama com `config:manage` (admin). Com a flag desligada, a rota responde 403 com:
+**A execução real vem desligada neste laço.** O `dry_run` do pedido é `true` por padrão: os comandos são planejados e devolvidos, nunca executados. `dry_run=false` exige `AGENT_LIVE_EXECUTION=true`, que é `false` por padrão, e quem chama com `config:manage` (admin). Com a flag desligada, a rota responde 403 com:
 
 ```
 execução real do agente desligada (AGENT_LIVE_EXECUTION=false): use dry_run=true para ver os comandos planejados
@@ -240,7 +263,7 @@ Cada decisão vira um `ExecDecision` com o motivo, e o `to_audit()` põe a decis
 
 **Onde o comando roda.** O `resolve_executor()` com `AGENT_EXECUTOR=auto` (padrão) usa o container `cai-kali-toolbox` quando o Docker o vê rodando e, senão, roda no próprio processo (`local`). Nos dois casos o argv vai como lista para o `asyncio.create_subprocess_exec`, nunca por shell, com timeout de no máximo 180 s e saída truncada. No modo local o filho recebe um ambiente mínimo (`PATH`, `HOME`, `LANG`, `LC_ALL`, `TZ`, `TMPDIR`), então o `APP_TOKEN` e o segredo da sessão não chegam a um `nmap` ou a um `curl`.
 
-**O sidecar.** O `docker/images/kali-toolbox/Dockerfile` parte do `kalilinux/kali-rolling` (não do metapacote `kali-linux-large`, de 12 GB) e instala um conjunto escolhido: nmap, masscan, naabu, amass, subfinder, whois e dnsutils; ffuf, gobuster, dirsearch, sqlmap, nikto, httpx, nuclei; gitleaks, trufflehog; checkov, trivy, kube-bench; dnstwist; gvm-tools e python-gvm; metasploit-framework; e o [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT), pinado por tag e commit (`HERMES_VERSION`, `HERMES_COMMIT`) e instalado para o UID 1000 pelo instalador dele, que traz o Python 3.14 que ele exige. O build falha abaixo de 2000 templates do nuclei (`NUCLEI_TEMPLATES_MIN`) e quando `msfconsole --version` ou `hermes --version` não executa. O Hermes é a fase 0 de trocar o laço com coleira por um agente com o alcance de um atacante dentro do container e um perímetro de escopo em volta; até esse perímetro existir, a rota de investigação continua no laço acima. O `scripts/placar_agentes.py` mede os dois agentes contra o Juice Shop do lab pelos desafios que o placar do próprio Juice Shop marca como resolvidos, e rodada que não deu para medir sai como não medida, nunca como zero. Ele sobe pelo `docker/compose.scanners.yml`; a imagem standalone e a stack do RoqueOS não o incluem, então ali o agente roda em modo local com os binários que a imagem do orchestrator traz (nmap, nuclei, curl e os scanners).
+**O sidecar.** O `docker/images/kali-toolbox/Dockerfile` parte do `kalilinux/kali-rolling` (não do metapacote `kali-linux-large`, de 12 GB) e instala um conjunto escolhido: nmap, masscan, naabu, amass, subfinder, whois e dnsutils; ffuf, gobuster, dirsearch, sqlmap, nikto, httpx, nuclei; gitleaks, trufflehog; checkov, trivy, kube-bench; dnstwist; gvm-tools e python-gvm; metasploit-framework; e o [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT), pinado por tag e commit (`HERMES_VERSION`, `HERMES_COMMIT`) e instalado para o UID 1000 pelo instalador dele, que traz o Python 3.14 que ele exige. O build falha abaixo de 2000 templates do nuclei (`NUCLEI_TEMPLATES_MIN`) e quando `msfconsole --version` ou `hermes --version` não executa. Desde a 0.7.11 a imagem traz também o `runner.py`, e desde a 0.7.16 fixa em 4 o teto de delegação one-shot do Hermes e confere no build. Com `HERMES_RUNNER_TOKEN` no ambiente, o container roda o runner como PID 1; sem ele, `sleep infinity`, e o laço com coleira segue usando o container por `docker exec`. A imagem é publicada separada do motor (`scripts/release-docker.sh --operador`, `roqueribeiro1988/roqueos-shield-operador`). O `scripts/placar_agentes.py` mede os dois agentes contra o Juice Shop do lab pelos desafios que o placar do próprio Juice Shop marca como resolvidos, e rodada que não deu para medir sai como não medida, nunca como zero. Ele sobe pelo `docker/compose.scanners.yml`, e dentro do RoqueOS o `roqueos-server` o sobe a partir da imagem do operador. A imagem standalone não o inclui, então ali o agente sempre roda o laço com coleira em modo local, com os binários que a imagem do orchestrator traz (nmap, nuclei, curl e os scanners).
 
 ## 9. Superfícies de integração
 
@@ -347,6 +370,10 @@ Antes de testar um ativo real: autorização por escrito e janela combinada. O M
 | Relatório renderizado antes da persistência | Persistir primeiro | O caminho do relatório precisa existir para entrar na linha do scan |
 | Triar todo achado, low e info incluídos | Pular info | Alvo endurecido só rende low e info; a IA nunca rodava |
 | A coleira no executor, como função pura | Regras no system prompt | Prompt não contém um agente com shell |
+| Hermes com shell, limitado por um perímetro em volta do container (03/12/2026) | Ficar só com o laço com coleira | A coleira recusava quase tudo o que um atacante tentaria; uma ferramenta de defesa deve alcançar até onde o ataque alcança. O perímetro é a parte que falta construir |
+| O runner devolve linhas cruas; o orchestrator parseia, redige e publica | O runner fala com o Redis e parseia | Nenhuma credencial do Redis e nenhum pacote do orchestrator no container que roda um agente com shell |
+| Recusa de escopo nunca cai para o outro motor | Tentar o laço com coleira quando o Hermes recusa | Um segundo motor para um alvo recusado contorna a checagem de escopo |
+| Nós dos subagentes a partir dos arquivos de transcript do próprio Hermes | Uma ferramenta de delegação nossa transmitindo eventos dos filhos | O Hermes v0.23 não transmite eventos de subagente; os transcripts dele já existem, e trocar a ferramenta de delegação não foi preciso |
 | argv em lista, nunca shell | String de comando | Sem shell, não há metacaractere para escapar |
 | `AGENT_LIVE_EXECUTION` desligado por padrão | Execução real a pedido | Cada rodada de revisão achou outro jeito de um argv ler arquivo ou sair do alvo; num container só, o comando nasce ao lado dos segredos |
 | Escopo falha fechado quando o DNS falha | Liberar o que não resolve | Uma defesa que aprova no erro é o defeito do silêncio de novo |
@@ -362,7 +389,9 @@ Antes de testar um ativo real: autorização por escrito e janela combinada. O M
 - **DNS rebinding.** O portão de escopo resolve o nome na validação; não resolve de novo na hora do scan.
 - **O scan autenticado** cobre cabeçalhos e uma URL de OpenAPI para `zap` e `nuclei`. Não há gravação de fluxo de login, nem multi-tenancy (isolamento por organização ou projeto).
 - **Logs ao vivo.** O ring buffer do SSE é do processo do orchestrator. Na stack de compose, o log do worker (onde rodam os scanners) não chega até ele; o standalone leva a saída de cada processo pelo Redis até a aba de execução.
-- **O sidecar Kali** usa `|| true` e alternativas em várias instalações, e alguns downloads estão presos a nomes de arquivo amd64, então uma ferramenta pode faltar num build sem reprovar o build. A profundidade do agente com modelo forte em produção ainda não está medida: o `scripts/placar_agentes.py` é o instrumento, e o primeiro resultado do lab entra nesta seção quando ele rodar.
+- **O sidecar Kali** usa `|| true` e alternativas em várias instalações, e alguns downloads estão presos a nomes de arquivo amd64, então uma ferramenta pode faltar num build sem reprovar o build. A imagem do operador é só amd64.
+- **O motor Hermes** ainda não tem perímetro de rede, ignora o `dry_run`, não grava auditoria por comando, recebe a chave do modelo no ambiente do processo, e não passa pelo scrubber o que lê do alvo antes de mandar ao modelo; o veredito dele não chega à resposta do `POST` (`final_assessment`), só ao documento ao vivo. A lista completa está no [HERMES.md, seção 8](HERMES.md#8-limites-conhecidos).
+- **A efetividade do agente foi medida uma vez.** A primeira rodada comparativa do `scripts/placar_agentes.py` (05/12/2026, Juice Shop do lab, o mesmo modelo local nos dois motores, uma rodada de cada, só dificuldade 1) deu ao Hermes 3 desafios resolvidos em 1.800 s (cortado pelo teto de tempo) e ao laço com coleira 1 em 319 s. Sinal direcional, não veredito.
 - **`_cai_framework_available()`** só devolve o `AGENT_ENABLED`; o nome é histórico.
 - **Código sem uso:** `render_pdf()` e `semantic_dedup()`. O container `cai-expert` não é operacional.
 - **Greenbone** precisa da stack dele e de uma sincronização de feed de 30 minutos a 3 horas. A exportação para o **DefectDojo** usa o import genérico e pode precisar de ajuste de campos.
@@ -378,7 +407,8 @@ python scripts/gen_diagrams.py           # escreve os SVGs
 python scripts/gen_diagrams.py --check   # reprova se um SVG está velho, faltando ou órfão
 ```
 
-- Um módulo por diagrama em `scripts/diagrams/` (`d01_context.py` a `d09_telas.py`), sobre uma pequena biblioteca de desenho, o `c4lib.py`. Cada texto é um par `tr("pt", "en")` dentro do módulo, e cada módulo gera quatro arquivos: `<nome>.claro.svg` e `<nome>.escuro.svg` (português), `<nome>.en.claro.svg` e `<nome>.en.escuro.svg` (inglês).
+- Um módulo por diagrama em `scripts/diagrams/` (`d01_context.py` a `d10_hermes.py`), sobre uma pequena biblioteca de desenho, o `c4lib.py`. Cada texto é um par `tr("pt", "en")` dentro do módulo, e cada módulo gera quatro arquivos: `<nome>.claro.svg` e `<nome>.escuro.svg` (português), `<nome>.en.claro.svg` e `<nome>.en.escuro.svg` (inglês).
+- O `d10_hermes.py` lê os números dele (filhos por delegação, teto de turnos, intervalos de leitura, expiração, porta do runner, versão do Hermes) dos arquivos que os definem e levanta quando não acha um, então uma mudança no código faz o `--check` reprovar até o diagrama ser regerado. Testado trocando o teto de filhos do Dockerfile de 4 para 5: o `--check` acusou os quatro arquivos `hermes-subagentes` desatualizados.
 - O `--check` roda no CI. Reprova arquivo alterado à mão, arquivo faltando e arquivo na pasta que nenhum módulo gera. Ele desliga o cache de bytecode, porque um módulo restaurado com um `.pyc` velho já fez o check comparar contra um código que não estava mais lá.
 - O texto é medido pelo `scripts/diagrams/metrics.json`, uma tabela de avanço por caractere extraída uma vez das fontes reais e versionada. A mesma entrada dá o mesmo SVG em qualquer máquina, com ou sem a fonte instalada.
 - Se um diagrama e o código discordarem, o código vence e o diagrama é corrigido na mesma mudança.

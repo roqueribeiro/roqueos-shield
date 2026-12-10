@@ -50,6 +50,7 @@ from diagrams import (  # noqa: E402
     d07_kali,
     d08_integracoes,
     d09_telas,
+    d10_hermes,
 )
 
 MODULOS = [
@@ -62,6 +63,7 @@ MODULOS = [
     d07_kali,
     d08_integracoes,
     d09_telas,
+    d10_hermes,
 ]
 TEMAS = [(c4lib.LIGHT, "claro"), (c4lib.DARK, "escuro")]
 # portugues sem marca no nome, ingles com ".en": o par que o README referencia.

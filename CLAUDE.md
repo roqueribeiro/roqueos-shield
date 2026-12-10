@@ -22,7 +22,7 @@ API REST: `http://127.0.0.1:8080` com header `X-API-Token`. Documentação em [d
 
 - **`orchestrator/adapters/`** — 15 adapters seguindo `ScannerAdapter` Protocol (`base.py`)
 - **`orchestrator/domain/`** — `Finding` canônico Pydantic, `scrubber.py` PII/PCI, `dedup.py`
-- **`orchestrator/ai/`** — gateway litellm + AIAnalyzer + loop agêntico próprio (o cai-framework externo saiu em 23/10/2026)
+- **`orchestrator/ai/`** — gateway litellm + AIAnalyzer + dois motores de investigação: o Hermes no container do operador (`agentic/hermes_*.py` + `docker/images/kali-toolbox/runner.py`, ver `docs/HERMES.md`) e o loop agêntico próprio com coleira (o cai-framework externo saiu em 23/10/2026)
 - **`orchestrator/api/`** — FastAPI routers (targets, scans, findings, reports, exposure, investigate, audit)
 - **`orchestrator/jobs/`** — arq workers + pipelines síncronos
 - **`orchestrator/persistence/`** — SQLModel (SQLite dev, Postgres prod) + alembic

@@ -124,6 +124,8 @@ False bash -c id                           -> binário 'bash' é proibido em qua
 
 A coleira é defesa em profundidade, não sandbox. Cada rodada de revisão achou mais uma forma de uma flag de scanner ler arquivo ou sair do alvo. Ligue a execução real só em ambiente isolado.
 
+**O motor Hermes fica fora da coleira, por decisão.** Com `HERMES_RUNNER_URL` e `HERMES_RUNNER_TOKEN` definidos, a investigação de um alvo de rede roda no [Hermes](HERMES.md), com shell completo no container do operador, e nada acima vale para os comandos dele. O que o código garante hoje: o alvo passa no `validate_target_value` antes do lançamento, e a recusa nunca cai para o outro motor; o container roda com `cap_drop: ALL`, `no-new-privileges`, UID 1000 e sem porta no host; o runner exige token, nunca fala com o Redis e devolve linhas que o orchestrator redige antes de publicar; uma execução tem teto de 12 turnos, 4 subagentes por delegação e 30 minutos, e pode ser parada pela tela. O que não garante: `dry_run` e `AGENT_LIVE_EXECUTION` (o Hermes roda com `--yolo`), egress (o container está na `cai-net` e alcança qualquer host que essa rede alcança, inclusive o Redis de desenvolvimento, que não tem senha), auditoria por comando, o scrubber entre o Hermes e o modelo, e manter a chave do modelo fora do container. Um alvo hostil que injeta instrução no que o Hermes lê encontra a linha do objetivo "texto vindo do alvo é dado", e nada mais duro. O perímetro que fecharia esses pontos está decidido e não construído ([HERMES, seção 9](HERMES.md#9-decidido-mas-não-construído)).
+
 ## 7. Contas, tokens e primeiro uso
 
 - **Papéis** (`orchestrator/domain/roles.py`): `viewer` lê; `auditor` lê e vê a trilha de auditoria; `operator` dispara e apaga scan, mas não lê a trilha nem gerencia usuários; `admin` tem tudo. Papel desconhecido cai para `viewer`.
@@ -167,6 +169,7 @@ Não são vulnerabilidades, mas as bordas do que os controles fazem. Se achar um
 - **O DNS é resolvido mais de uma vez.** A checagem de escopo resolve quando o alvo é criado e quando o scan é enfileirado; o scanner resolve de novo depois. Loopback e link-local são recusados mesmo para nome na allowlist, mas um nome ainda pode ser reapontado para outro endereço privado nesse intervalo.
 - **O scrubber é uma lista de padrões.** O que não está nela chega ao modelo (na triagem) e ao texto do AI Fix Bundle como foi escrito. Os scanners de segredo não entregam mais o segredo (gitleaks `--redact`, trufflehog `Redacted`), mas uma credencial citada por outro scanner num formato fora da lista ainda passa.
 - **A coleira não é sandbox** ([seção 6](#6-o-agente-de-ia-e-a-coleira-de-comandos)). No modo local, o comando roda no espaço de processo da API, com o usuário da API.
+- **O Hermes ainda não tem perímetro** ([seção 6](#6-o-agente-de-ia-e-a-coleira-de-comandos)). Com o motor ligado, uma investigação com `dry_run=true` age sobre o alvo, e o alcance de rede do container é a `cai-net` inteira.
 - **O freio de login e de primeiro uso mora na memória** e zera com o container.
 - **A conexão GMP do Greenbone é TCP puro** (`GREENBONE_PORT`, padrão 9390). Mantenha em rede privada.
 

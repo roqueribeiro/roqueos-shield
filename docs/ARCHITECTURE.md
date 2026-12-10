@@ -17,7 +17,7 @@ A note on names: **RoqueShield** is the product. `cai` is the internal name of t
 5. [The adapter lifecycle and the silence contract](#5-the-adapter-lifecycle-and-the-silence-contract)
 6. [The scan pipeline](#6-the-scan-pipeline)
 7. [AI triage and the scrubber](#7-ai-triage-and-the-scrubber)
-8. [The agent, the Kali sidecar and the leash](#8-the-agent-the-kali-sidecar-and-the-leash)
+8. [The agent: Hermes, the leashed loop and the Kali sidecar](#8-the-agent-hermes-the-leashed-loop-and-the-kali-sidecar)
 9. [Integration surfaces](#9-integration-surfaces)
 10. [Scope and authorization](#10-scope-and-authorization)
 11. [The standalone image and deployment](#11-the-standalone-image-and-deployment)
@@ -63,7 +63,7 @@ Outside the boundary: the **targets**, of seven asset types (`host`, `url`, `dom
 | redis | `redis:7-alpine` | The `arq` queue |
 | zap | `zaproxy/zap-stable` | DAST. Spider and passive scan; active scan only with the `full` or `active` profile |
 | trivy | `aquasec/trivy` in server mode | Container images and repository dependencies |
-| kali-toolbox | `docker/images/kali-toolbox/Dockerfile` | Optional sidecar where the agent's commands run (section 8) |
+| kali-toolbox | `docker/images/kali-toolbox/Dockerfile` | Optional sidecar, the operator container: Hermes and its runner when `HERMES_RUNNER_TOKEN` is set, and where the leashed loop's commands run (section 8) |
 | greenbone, ollama, phoenix, caddy | `docker/compose.*.yml` | Opt-in: network VAS, local LLM, LLM tracing, TLS proxy |
 
 The split that matters is **orchestrator versus worker**: the same image with a different entrypoint. That is what lets `POST /scans` return `202` in milliseconds while the scan takes half an hour.
@@ -88,7 +88,7 @@ The split that matters is **orchestrator versus worker**: the same image with a 
 | `jobs/pipelines.py` | `resolve_scanners`, the adapter factory in `_build_adapters`, `_run_adapter` (the lifecycle) and `run_scan` |
 | `jobs/exposure.py` | The OSINT pipeline, which instantiates its adapters directly |
 | `adapters/` | 15 adapters implementing the `ScannerAdapter` Protocol of `adapters/base.py` |
-| `ai/` | `gateway.py` (litellm), `analyzer.py` (triage), `agentic/` (the investigation loop and its leash), `observability.py` (log ring buffer and SSE), `eventos.py` (the worker-to-API event channel over Redis), `ao_vivo.py` (the triage as the model writes it), `agente_ao_vivo.py` (each investigation attempt as it happens) |
+| `ai/` | `gateway.py` (litellm), `analyzer.py` (triage), `agentic/` (the two investigation engines: Hermes's launcher, stream parser and live aggregator, and the project's own loop with its leash), `observability.py` (log ring buffer and SSE), `eventos.py` (the worker-to-API event channel over Redis), `ao_vivo.py` (the triage as the model writes it), `agente_ao_vivo.py` (each investigation attempt as it happens) |
 | `reporting/` | `renderer.py` (technical and executive HTML), `compliance.py` (OWASP, PCI DSS, LGPD), `exporters/ai_bundle.py`, `exporters/defectdojo.py` |
 | `persistence/` | SQLModel models and the Alembic migrations `0001` to `0014` |
 | `audit/logger.py` | `log_audit_event`, append-only |
@@ -206,20 +206,43 @@ Then the API answers `202`, `arq` enqueues `run_scan_job` (job id `scan-<uuid>`)
 
 **Deduplication.** `heuristic_dedup` is deterministic. A semantic, LLM-based `semantic_dedup` exists in `domain/dedup.py` and is not called by the pipeline.
 
-## 8. The agent, the Kali sidecar and the leash
+## 8. The agent: Hermes, the leashed loop and the Kali sidecar
+
+`POST /investigate/{finding_id}` takes one finding and investigates it in depth, on one of two engines. `investigate_finding()` in `ai/agentic/cai_expert.py` picks per request:
+
+| Engine | When | What bounds it |
+| --- | --- | --- |
+| **Hermes** ([Hermes Agent](https://github.com/NousResearch/hermes-agent) in the operator container) | `AGENT_ENABLED`, `HERMES_RUNNER_URL` + `HERMES_RUNNER_TOKEN` and `LLM_API_BASE` set, and a network target | the scope check before launch, the container's `cap_drop: ALL`, `--max-turns`, a 30-minute cap; no per-command leash |
+| **The project's own loop** (litellm plus the executor) | otherwise, and when the runner is unreachable | the leash, `dry_run`, `AGENT_LIVE_EXECUTION` |
+| **A single-prompt opinion** | `AGENT_ENABLED=false`, or the loop raised | no execution |
+
+A target out of scope is a refusal on both engines; it never moves to the other one.
+
+### Hermes and its subagents
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagramas/hermes-subagentes.en.escuro.svg">
+  <img alt="The orchestrator checks scope and launches; the runner in the operator container runs Hermes and returns raw lines; Hermes delegates to subagents that write their own transcripts" src="assets/diagramas/hermes-subagentes.en.claro.svg">
+</picture>
+
+Decided on 2026-12-03 and in production inside RoqueOS since 0.7.16: the agent gets a shell and the whole Kali toolset instead of a command allowlist, and the scope is meant to be held by a perimeter around the container. Four pieces, each with one job. `hermes_launcher.py` checks the target with `validate_target_value` before anything else, asks the runner to launch, polls it every 0.8 s, and publishes the live document to Redis. `docker/images/kali-toolbox/runner.py`, inside the operator container, starts `hermes chat --format stream-json --yolo`, tails the files Hermes writes per subagent, and returns every line raw over HTTP with a token, with no host port; it never talks to Redis or parses anything. `hermes_stream.py` parses the stream and the subagent transcripts, raising on an unreadable line. `hermes_ao_vivo.py` aggregates the events into the same live document the loop uses, with two new step types: `ferramenta` (a tool call) and `delegacao` (one `delegate_task`, with one entry per subagent carrying the goal and context it was given, its internal steps live, and its result). Hermes decides when to delegate; the image lets one delegation open up to 4 subagents in parallel, one level deep. The screen draws one node per subagent. `POST /investigate/{finding_id}/stop` reaches the process inside the container, and the runner, as PID 1, reaps the zombies Hermes leaves behind.
+
+How subagents are created, their lifecycle, what bounds them, how they communicate, the live graph, the stop, the runner's HTTP contract, the configuration and the limits are in **[HERMES.md](HERMES.md)**. Three of those limits matter before turning the engine on: `dry_run` does not restrain Hermes (it always runs with `--yolo`, so `AGENT_LIVE_EXECUTION=false` does not stop it); there is no egress filter yet, so after the scope check at launch the container reaches whatever `cai-net` reaches; and a Hermes run writes no `investigate.commands` to the audit trail.
+
+### The project's own loop and the leash
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/diagramas/agente-kali.en.escuro.svg">
   <img alt="The Kali toolbox sidecar, the executor leash and the investigation loop" src="assets/diagramas/agente-kali.en.claro.svg">
 </picture>
 
-`POST /investigate/{finding_id}` takes one finding and investigates it in depth. `ai/agentic/cai_expert.py` runs a ReAct loop on `complete_with_tools` (model `LLM_INVESTIGATION_MODEL`, or `LLM_MODEL` when empty): the model proposes a command through the `run_command` tool, the executor decides, the output comes back into the context, and it repeats until the model calls `conclude` or reaches `max_steps` (default 10, capped at 12). With `AGENT_ENABLED=false`, or if the loop raises, it falls back to a single prompt with no tool use.
+When Hermes is not the engine, `ai/agentic/cai_expert.py` runs a ReAct loop on `complete_with_tools` (model `LLM_INVESTIGATION_MODEL`, or `LLM_MODEL` when empty): the model proposes a command through the `run_command` tool, the executor decides, the output comes back into the context, and it repeats until the model calls `conclude` or reaches `max_steps` (default 10, capped at 12). With `AGENT_ENABLED=false`, or if the loop raises, it falls back to a single prompt with no tool use.
 
 When the finding's target is not a host (asset type `repo`, `image` or `k8s_resource`, or a `code://<project>/<file>` target from an uploaded project), the loop runs as a code reviewer: the model is offered only `conclude`, the system prompt tells it to judge the code in the evidence (data source, sanitization, reachability, exploit path, fix), and the executor refuses any network command against that target with a reason that names the cause. Before 0.7.9 the agent tried `curl`, `nmap` and `whois` against the project name and the leash answered with a misleading project-validation error.
 
 **The investigation, live** (`ai/agente_ao_vivo.py`). The `POST` only answers when the agent is done, which on a local model takes minutes. While the loop runs, it publishes one document per investigation to Redis (`rs:agente_ao_vivo:<id>`, plus `rs:agente_ao_vivo:achado:<finding_id>` pointing to the latest one, both expiring after 6 hours), rewritten whole at each step: what the agent was asked (scrubbed), the state (`pensando` while waiting for the model, `agindo` while a command is at the leash, `concluida`, `falhou`), the turn, and the steps in order, each tagged with the turn it was born in: `pensamento` (the text the model wrote before acting), `comando` (argv, phase, hypothesis and the leash's decision: `pendente`, `recusado`, `planejado` under dry_run, or `executado` with the exit code and the scrubbed output, keeping the last 6,000 characters), `veredito`, `limite` and `erro`. `GET /ui/api/findings/{id}/agent-live` reads it, and the screen draws it as a graph of attempts (one column per turn, one node per command, colored by the leash's decision) over a timeline. Each turn also goes to the model in streaming mode with the scan's `scan_id`, so the model's text appears word by word in the triage's live panel, tagged with the turn; `stream_chunk_builder` rebuilds the `tool_calls` as the non-stream call would. The browser stops waiting for the `POST` after 30 s and a proxy may cut it sooner, but the investigation keeps running in the API process and the screen follows it until the published state is final. The live document is a window, not the record: what is audited is still `investigate.run` and `investigate.commands` in the `audit_log`.
 
-**Real execution is off by default.** The request's `dry_run` defaults to `true`: commands are planned and returned, never executed. `dry_run=false` requires `AGENT_LIVE_EXECUTION=true`, which defaults to `false`, and a caller with `config:manage` (admin). With the flag off, the route answers 403 with:
+**Real execution is off by default on this loop.** The request's `dry_run` defaults to `true`: commands are planned and returned, never executed. `dry_run=false` requires `AGENT_LIVE_EXECUTION=true`, which defaults to `false`, and a caller with `config:manage` (admin). With the flag off, the route answers 403 with:
 
 ```
 execução real do agente desligada (AGENT_LIVE_EXECUTION=false): use dry_run=true para ver os comandos planejados
@@ -240,7 +263,7 @@ Every decision becomes an `ExecDecision` with the reason, and `to_audit()` puts 
 
 **Where the command runs.** `resolve_executor()` with `AGENT_EXECUTOR=auto` (default) uses the `cai-kali-toolbox` container when Docker can see it running, and otherwise runs in-process (`local`). Either way the argv is passed as a list to `asyncio.create_subprocess_exec`, never through a shell, with a timeout capped at 180 s and output truncated. In local mode the child gets a minimal environment (`PATH`, `HOME`, `LANG`, `LC_ALL`, `TZ`, `TMPDIR`), so `APP_TOKEN` and the session secret do not reach an `nmap` or a `curl`.
 
-**The sidecar.** `docker/images/kali-toolbox/Dockerfile` starts from `kalilinux/kali-rolling` (not the 12 GB `kali-linux-large` metapackage) and installs a chosen set: nmap, masscan, naabu, amass, subfinder, whois and dnsutils; ffuf, gobuster, dirsearch, sqlmap, nikto, httpx, nuclei; gitleaks, trufflehog; checkov, trivy, kube-bench; dnstwist; gvm-tools and python-gvm; metasploit-framework; and the [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT), pinned by tag and commit (`HERMES_VERSION`, `HERMES_COMMIT`) and installed for UID 1000 by its own installer, which brings the Python 3.14 it requires. The build fails under 2000 nuclei templates (`NUCLEI_TEMPLATES_MIN`) and when `msfconsole --version` or `hermes --version` does not run. Hermes is phase 0 of replacing the leashed loop with an agent that has an attacker's reach inside the container and a scope perimeter around it; until that perimeter exists, the investigation route keeps using the loop above. `scripts/placar_agentes.py` measures both agents against the lab Juice Shop by the challenges its own scoreboard marks as solved, and a run that could not be measured is reported as such, never as zero. It comes up with `docker/compose.scanners.yml`; the standalone image and the RoqueOS stack do not include it, so there the agent runs in local mode with the binaries the orchestrator image ships (nmap, nuclei, curl and the scanners).
+**The sidecar.** `docker/images/kali-toolbox/Dockerfile` starts from `kalilinux/kali-rolling` (not the 12 GB `kali-linux-large` metapackage) and installs a chosen set: nmap, masscan, naabu, amass, subfinder, whois and dnsutils; ffuf, gobuster, dirsearch, sqlmap, nikto, httpx, nuclei; gitleaks, trufflehog; checkov, trivy, kube-bench; dnstwist; gvm-tools and python-gvm; metasploit-framework; and the [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, MIT), pinned by tag and commit (`HERMES_VERSION`, `HERMES_COMMIT`) and installed for UID 1000 by its own installer, which brings the Python 3.14 it requires. The build fails under 2000 nuclei templates (`NUCLEI_TEMPLATES_MIN`) and when `msfconsole --version` or `hermes --version` does not run. Since 0.7.11 the image also carries `runner.py`, and since 0.7.16 it sets Hermes's one-shot delegation cap to 4 and checks it at build. With `HERMES_RUNNER_TOKEN` in its environment the container runs the runner as PID 1; without it, `sleep infinity`, and the leashed loop keeps using it through `docker exec`. The image is published apart from the engine (`scripts/release-docker.sh --operador`, `roqueribeiro1988/roqueos-shield-operador`). `scripts/placar_agentes.py` measures both agents against the lab Juice Shop by the challenges its own scoreboard marks as solved, and a run that could not be measured is reported as such, never as zero. It comes up with `docker/compose.scanners.yml`, and inside RoqueOS `roqueos-server` starts it from the operator image. The standalone image does not include it, so there the agent always runs the leashed loop in local mode with the binaries the orchestrator image ships (nmap, nuclei, curl and the scanners).
 
 ## 9. Integration surfaces
 
@@ -347,6 +370,10 @@ Before testing a real asset: written authorization and an agreed window. Metaspl
 | Report rendered before persistence | Persist first | The report path has to exist to go on the scan row |
 | Triage every finding, low and info included | Skip info | Hardened targets produce only low and info; the AI never ran |
 | The leash in the executor, a pure function | Rules in the system prompt | A prompt does not contain an agent with a shell |
+| Hermes with a shell, bounded by a perimeter around the container (2026-12-03) | Keep only the leashed loop | The leash refused most of what an attacker would try; a defence tool should reach as far as the attack. The perimeter is the part still to build |
+| The runner returns raw lines; the orchestrator parses, scrubs and publishes | The runner talks to Redis and parses | No Redis credential and none of the orchestrator's packages in the container that runs an agent with a shell |
+| A scope refusal never falls back to the other engine | Try the leashed loop when Hermes refuses | A second engine for a refused target routes around the scope check |
+| Subagent nodes from Hermes's own transcript files | Our own delegation tool streaming child events | Hermes v0.23 streams no subagent events; its transcripts already exist, and replacing its delegation tool was not needed |
 | argv list, never a shell | Command string | No shell, no metacharacter to escape into |
 | `AGENT_LIVE_EXECUTION` off by default | Live execution on request | Each review round found another way for an argv to read a file or leave the target; in one container the command is born next to the secrets |
 | Scope fails closed on DNS failure | Allow what does not resolve | A defence that approves on error is the silence defect again |
@@ -362,7 +389,9 @@ Before testing a real asset: written authorization and an agreed window. Metaspl
 - **DNS rebinding.** The scope gate resolves names at validation time; it does not resolve again at scan time.
 - **Authenticated scanning** covers headers and an OpenAPI URL for `zap` and `nuclei`. There is no login flow recording, and no multi-tenancy (isolation per organization or project).
 - **Live logs.** The SSE ring buffer belongs to the orchestrator process. Worker logs (where the scanners run) do not reach it in the compose stack; the standalone carries every process's output through Redis to the execution tab.
-- **The Kali sidecar** uses `|| true` and fallbacks on several installs, and some downloads are pinned to amd64 file names, so a tool can be missing from a build without failing it. The agent's depth with a strong model in production is not measured yet: `scripts/placar_agentes.py` is the instrument, and its first lab result goes into this section when it runs.
+- **The Kali sidecar** uses `|| true` and fallbacks on several installs, and some downloads are pinned to amd64 file names, so a tool can be missing from a build without failing it. The operator image is amd64 only.
+- **The Hermes engine** has no network perimeter yet, ignores `dry_run`, writes no per-command audit, receives the model key in its process environment, and does not pass what it reads from the target through the scrubber before the model; its verdict does not reach the `POST` answer (`final_assessment`), only the live document. The full list is in [HERMES.md, section 8](HERMES.md#8-known-limits).
+- **Agent effectiveness is measured once.** The first comparative run of `scripts/placar_agentes.py` (2026-12-05, lab Juice Shop, the same local model for both engines, one run each, difficulty 1 only) gave Hermes 3 solved challenges in 1,800 s (stopped by the time cap) and the leashed loop 1 in 319 s. A directional signal, not a verdict.
 - **`_cai_framework_available()`** only returns `AGENT_ENABLED`; the name is historical.
 - **Unused code:** `render_pdf()` and `semantic_dedup()`. The `cai-expert` container is not operational.
 - **Greenbone** needs its stack and a feed sync of 30 minutes to 3 hours. **DefectDojo** export uses the generic import and may need field mapping.
@@ -378,7 +407,8 @@ python scripts/gen_diagrams.py           # writes the SVGs
 python scripts/gen_diagrams.py --check   # fails if an SVG is stale, missing or orphaned
 ```
 
-- One module per diagram in `scripts/diagrams/` (`d01_context.py` to `d09_telas.py`), on a small drawing library, `c4lib.py`. Each text is a `tr("pt", "en")` pair inside the module, and each module produces four files: `<name>.claro.svg` and `<name>.escuro.svg` (Portuguese), `<name>.en.claro.svg` and `<name>.en.escuro.svg` (English).
+- One module per diagram in `scripts/diagrams/` (`d01_context.py` to `d10_hermes.py`), on a small drawing library, `c4lib.py`. Each text is a `tr("pt", "en")` pair inside the module, and each module produces four files: `<name>.claro.svg` and `<name>.escuro.svg` (Portuguese), `<name>.en.claro.svg` and `<name>.en.escuro.svg` (English).
+- `d10_hermes.py` reads its numbers (children per delegation, turn cap, poll intervals, expiry, runner port, Hermes version) from the files that set them and raises when one is not found, so a change in the code makes `--check` fail until the diagram is regenerated. Tested by changing the Dockerfile's child cap from 4 to 5: `--check` reported the four `hermes-subagentes` files stale.
 - `--check` runs in CI. It fails on a file changed by hand, a missing file, and a file in the folder that no module generates. It disables bytecode caching, because a restored module with a stale `.pyc` once made the check compare against code that was no longer there.
 - Text is measured from `scripts/diagrams/metrics.json`, a per-character advance table extracted once from the real fonts and versioned. The same input gives the same SVG on any machine, with or without the font installed.
 - If a diagram and the code disagree, the code wins and the diagram is fixed in the same change.

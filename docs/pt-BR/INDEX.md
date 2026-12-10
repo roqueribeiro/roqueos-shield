@@ -9,7 +9,8 @@ Por onde começar depende do que você quer. Todo documento abaixo tem o par em 
 | **Instalar e rodar o primeiro scan** | [COMECAR.md](COMECAR.md): um comando, o código de primeiro uso, um alvo de laboratório, o primeiro scan Web |
 | **Operar no dia a dia ou em produção** | [OPERACAO.md](OPERACAO.md): atualizar, backup e restauração, compose de produção, contas, escopo e autorização |
 | **Entender uma falha** | [QUANDO-QUEBRA.md](QUANDO-QUEBRA.md): sintoma, causa, o que fazer |
-| **Ver como ele é por dentro** | [ARQUITETURA.md](ARQUITETURA.md): contexto, containers, componentes, a esteira do scan, o agente e a coleira, decisões |
+| **Ver como ele é por dentro** | [ARQUITETURA.md](ARQUITETURA.md): contexto, containers, componentes, a esteira do scan, os dois motores do agente (Hermes e o laço com coleira), decisões |
+| **Entender o agente Hermes e os subagentes** | [HERMES.md](HERMES.md): quando roda, como os subagentes são criados, ciclo de vida, limites, comunicação, o grafo ao vivo, parada, configuração |
 | **Consultar um comando, rota, variável ou opção de scanner** | [REFERENCIA.md](REFERENCIA.md) |
 | **Ligar num agente de IA, numa CLI ou numa esteira de CI** | [INTEGRACOES.md](INTEGRACOES.md): API REST, a CLI `roqueshield`, o servidor MCP, o laço scan, patch e novo scan |
 | **Consumir o AI Fix Bundle de outra ferramenta** | [AI-FIX-BUNDLE.md](AI-FIX-BUNDLE.md): o contrato, campo a campo |
@@ -34,6 +35,7 @@ Todo diagrama existe em português e em inglês, claro e escuro, gerado por [`sc
 | [Ciclo de vida do scanner](../assets/diagramas/codigo.claro.svg) | [ARQUITETURA](ARQUITETURA.md) e [ESTENDER](ESTENDER.md) |
 | [A esteira do scan](../assets/diagramas/esteira.claro.svg) | [ARQUITETURA](ARQUITETURA.md) |
 | [O sidecar Kali e o agente](../assets/diagramas/agente-kali.claro.svg) | [ARQUITETURA](ARQUITETURA.md) |
+| [O Hermes e os subagentes](../assets/diagramas/hermes-subagentes.claro.svg) | [HERMES](HERMES.md) e [ARQUITETURA](ARQUITETURA.md) |
 | [Superfícies de integração e o laço do agente](../assets/diagramas/integracoes.claro.svg) | [INTEGRACOES](INTEGRACOES.md) |
 | [Infraestrutura e implantação](../assets/diagramas/infra.claro.svg) | [ARQUITETURA](ARQUITETURA.md) e [OPERACAO](OPERACAO.md) |
 | [O produto dentro do RoqueOS](../assets/diagramas/telas.claro.svg) | [ARQUITETURA](ARQUITETURA.md) |
