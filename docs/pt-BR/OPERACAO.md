@@ -152,7 +152,7 @@ Para um agente ou uma pipeline que só deve ler, dê um token `viewer` ou `audit
 - Sair, trocar a senha ou ser desativado encerra **todas** as sessões daquele usuário. O último admin ativo não pode ser desativado nem rebaixado.
 - A sessão dura `SESSION_TTL_HOURS` (12 por padrão).
 - Depois de 5 senhas erradas seguidas para o mesmo e-mail **do mesmo IP**, o login desse par espera 30 s, e a espera dobra a cada erro novo até 15 min. O dono, de outro IP, continua entrando. Um IP só é freado depois de 50 erros somando todos os e-mails. Os contadores vivem na memória da API, então reiniciar o container zera.
-- Com o `-p 127.0.0.1:8080:8080` padrão, todo cliente chega com o endereço da bridge do Docker, então na prática a espera vale por e-mail. Atrás de proxy, veja a seção 6.
+- Pela publicação de porta do Docker (o `install.sh` usa `-p 8080:8080`, ou `127.0.0.1:8080:8080` com `--local`), todo cliente pode chegar com o endereço da bridge do Docker, então na prática a espera vale por e-mail. Atrás de proxy, veja a seção 6.
 
 **SSO.** Com `OIDC_ISSUER`, `OIDC_CLIENT_ID` e `OIDC_CLIENT_SECRET` definidos (e `OIDC_REDIRECT_URI`), o login pelo provedor de identidade (Entra ID, Keycloak, Okta) aparece ao lado do login por senha. Usuário criado pelo SSO ganha o `OIDC_DEFAULT_ROLE`, `viewer` por padrão.
 
@@ -165,7 +165,7 @@ O shield não termina TLS. Para usar de outra máquina, ponha um proxy reverso c
 
 Sem `FORWARDED_ALLOW_IPS`, todo mundo aparece com o IP do proxy e o freio de login trata todos como um cliente só.
 
-Faça o primeiro uso **antes** de publicar a porta para além de `127.0.0.1`. Nunca publique a porta 8080 em HTTP puro numa rede que não é sua.
+O `install.sh` publica a porta na sua rede por padrão, para um celular ou um colega na mesma rede abrirem a tela: HTTP puro, atrás do login, e o primeiro admin exige o código de primeiro uso que só o computador do container tem. Faça o primeiro uso logo depois de instalar. Numa rede que não é sua (café, evento, escritório de cliente), passe `--local`, e nunca publique a porta 8080 em HTTP puro para a internet.
 
 ## 7. Escopo e autorização
 

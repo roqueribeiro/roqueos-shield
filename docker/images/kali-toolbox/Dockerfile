@@ -70,10 +70,15 @@ RUN pip install --break-system-packages --ignore-installed --no-cache-dir \
 # medido, o `-update-templates` falha com um WRN e devolve rc 0 quando nao alcanca
 # o GitHub, e o nuclei so descobre no scan, com "no templates provided".
 ARG NUCLEI_TEMPLATES_MIN=2000
+# Tag pinada e clonada, sem a API do GitHub (o limite anônimo derrubava o download;
+# ver o Dockerfile do orchestrator). Mesma versão nas duas imagens.
+ARG NUCLEI_TEMPLATES_VERSION=10.5.4
 # Em /opt e legível por todos: o agente roda como UID 1000, que não lê o /root.
 RUN set -eux; \
-    nuclei -update-templates -update-template-dir /opt/nuclei-templates; \
-    total="$(nuclei -tl -t /opt/nuclei-templates -silent 2>/dev/null | wc -l)"; \
+    git clone --quiet --depth 1 --branch "v${NUCLEI_TEMPLATES_VERSION}" \
+        https://github.com/projectdiscovery/nuclei-templates.git /opt/nuclei-templates; \
+    rm -rf /opt/nuclei-templates/.git; \
+    total="$(nuclei -duc -tl -t /opt/nuclei-templates -silent 2>/dev/null | wc -l)"; \
     echo "templates do nuclei: ${total}"; \
     [ "${total}" -ge "${NUCLEI_TEMPLATES_MIN}" ] || { echo "FALHA: so ${total} templates"; exit 1; }; \
     chmod -R a+rX /opt/nuclei-templates

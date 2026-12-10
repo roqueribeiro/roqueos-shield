@@ -25,7 +25,7 @@
 **RoqueShield puts the Kali toolset in the hands of an AI that attacks your own systems the way an intruder would, and tells you how far it got.** It is for whoever builds and runs their own apps, sites and servers and cannot pay a security team: one container with a web UI, a REST API, a CLI and an MCP server, running on local models, from the first line of code to production.
 
 > [!NOTE]
-> **Version 0.7.18, alpha.** Everything described here exists and has tests; what was measured, when and on what is in [Project status](#project-status). Interfaces and the database schema may still break between minor versions. Use it only against what you own or have written authorization to test ([SECURITY.md](SECURITY.md)).
+> **Version 0.7.19, alpha.** Everything described here exists and has tests; what was measured, when and on what is in [Project status](#project-status). Interfaces and the database schema may still break between minor versions. Use it only against what you own or have written authorization to test ([SECURITY.md](SECURITY.md)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/contexto.en.escuro.svg">
@@ -46,13 +46,25 @@
 
 ## Get started in one minute
 
-On macOS, Linux or Windows WSL, with Docker running:
+On macOS, Linux or Windows WSL, with Docker running, one command brings up the shield, the AI model and a lab target:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh \
+  | ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1 sh -s -- --lab
 ```
 
-It checks Docker and its memory, starts one container on `127.0.0.1`, waits until it is healthy and opens your browser at `http://localhost:8080` with the first-run code already filled in. You pick an e-mail and a password, point **AI** at your model (a local LM Studio or Ollama works), then **New scan**, the address, and only what you are authorized to test. To test an app on your own machine, use `host.docker.internal` instead of `localhost`: the screen explains it and swaps it for you.
+That is a local model (LM Studio, Ollama, vLLM, LiteLLM): the findings never leave your network and there is no per-token bill. With a cloud model, give the provider's key instead of the address: `ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-...`. Without a model, plain `curl ... | sh` also works and you choose the model later in **Settings > AI**.
+
+It checks Docker and its memory, starts the container, waits until it is healthy, opens your browser with the first-run code already filled in and ends with the two addresses to open:
+
+```text
+  On this computer:      http://localhost:8080
+  On the network:        http://192.168.1.20:8080
+  AI model:              qwen3.6-35b (http://host.docker.internal:1234)
+  Lab:                   Juice Shop authorized as a target: http://juice-shop:3000
+```
+
+You pick an e-mail and a password, then **New scan** with `http://juice-shop:3000`. `--lab` starts OWASP Juice Shop next to the shield, already in scope; drop it to test only your own targets. The key goes to the container by name, never on the command line, and is never printed. The screen is on the network so a phone or a colleague can open it; `--local` keeps it on `127.0.0.1`. To test an app on your own machine, use `host.docker.internal` instead of `localhost`: the screen explains it and swaps it for you.
 
 That container is the whole product: the engine, the web UI, the API with Swagger, the MCP server, Redis and OWASP ZAP. The step-by-step path, with what you should see on screen, is [GETTING-STARTED.md](docs/GETTING-STARTED.md); updates, backup and the production compose are in [OPERATIONS.md](docs/OPERATIONS.md). [install.sh](install.sh) is short and commented, if you would rather read what runs first.
 
@@ -139,6 +151,7 @@ There is no compatibility promise between minor versions yet.
 
 - **The Hermes engine has no network perimeter yet.** Scope is checked once, before launch; after that nothing stops it from reaching another host, and the model key enters the operator container. Turn it on only where every live investigation may act on the target. Full list: [HERMES.md §8](docs/HERMES.md#8-known-limits).
 - **The leash is defense in depth, not a sandbox.** Turn on `AGENT_LIVE_EXECUTION` only in an isolated environment.
+- **The installer puts the screen on your network by default**, as plain HTTP behind the login, so a phone or a colleague can open it. On a network that is not yours, pass `--local` to keep it on `127.0.0.1`.
 - **Inside the standalone container every process runs as the same user**: isolation between engine, ZAP and Redis is per process ([SECURITY.md](SECURITY.md)).
 - **The CLI help and the API's error messages are in Portuguese.** The UI and the documentation are in English and Brazilian Portuguese.
 - **Nuclei is the slow step**: about 8 minutes on Juice Shop. **DAST is weak behind a login** and on JSON endpoints, as the Juice Shop numbers show.

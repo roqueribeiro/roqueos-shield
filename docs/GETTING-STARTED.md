@@ -34,13 +34,18 @@ Estimated time: about 20 minutes, most of it the scan itself and the first image
 ## 2. Install in one command
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh \
+  | ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-... sh -s -- --lab
 ```
 
-[install.sh](../install.sh) checks that Docker answers and how much memory it has, pulls the image of its own version, starts a container named `roqueshield` listening only on `127.0.0.1:8080`, waits for the healthcheck (up to 3 minutes) and opens your browser on the first-run screen. It does not ask for sudo, does not install Docker and does not publish the port beyond your computer. Running it again is safe: an existing container is only started again, and your data lives in the `roqueshield` volume.
+[install.sh](../install.sh) checks that Docker answers and how much memory it has, pulls the image of its own version, starts a container named `roqueshield` on port 8080, waits for the healthcheck (up to 3 minutes), opens your browser on the first-run screen and prints the address on this computer and on the network. The model and its key go to the container by name (`docker run -e NAME`), never on the command line, and are never printed. `--lab` also starts OWASP Juice Shop on a network of its own with the shield, already in scope as `http://juice-shop:3000`. It does not ask for sudo and does not install Docker. Running it again is safe: an existing container is only started again (a scan in progress is not cut), it is recreated only when you pass a different model, key, `--lab` or `--local`, and your data lives in the `roqueshield` volume.
 
 | I want to | Command |
 | --- | --- |
+| use a cloud model | `ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=...` (or `OPENAI_API_KEY`, `OPENROUTER_API_KEY`) before `sh` |
+| use a local model | `ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1` (`localhost` becomes `host.docker.internal`; `ROQUESHIELD_LLM_KEY` if the server asks for one) |
+| a lab target ready to scan | `curl -fsSL .../install.sh \| sh -s -- --lab` |
+| keep it off the network | `curl -fsSL .../install.sh \| sh -s -- --local` (listens on `127.0.0.1` only) |
 | use another port | `curl -fsSL .../install.sh \| ROQUESHIELD_PORT=8081 sh` |
 | not open the browser | `curl -fsSL .../install.sh \| sh -s -- --no-browser` |
 | install a specific version | `curl -fsSL .../install.sh \| ROQUESHIELD_VERSION=v0.5.1 sh` |
@@ -63,6 +68,11 @@ Status: Downloaded newer image for roqueribeiro1988/roqueos-shield:v0.5.1-standa
     ✓ ready
 
 Done. Your browser opened http://localhost:8080
+
+  On this computer:      http://localhost:8080
+  On the network:        http://192.168.1.20:8080
+  AI model:              anthropic/claude-sonnet-4-6
+  Lab:                   Juice Shop authorized as a target: http://juice-shop:3000
   Create the admin account: e-mail and password. If the screen asks for the
   first-run code, get it with:  docker exec roqueshield cat /data/secrets/SETUP_CODE
 
@@ -88,13 +98,14 @@ With less than 5.5 GiB for Docker, the memory line becomes a warning and the ins
 
 ```bash
 docker run -d --name roqueshield \
-  -p 127.0.0.1:8080:8080 --shm-size=1g --stop-timeout 30 --restart unless-stopped \
+  -p 8080:8080 --shm-size=1g --stop-timeout 30 --restart unless-stopped \
   --add-host host.docker.internal:host-gateway \
+  -e LLM_MODEL=anthropic/claude-sonnet-4-6 -e ANTHROPIC_API_KEY \
   -v roqueshield:/data \
   roqueribeiro1988/roqueos-shield:v0.5.1-standalone
 ```
 
-The tag is the version with a `v` plus `-standalone`. `--add-host` makes `host.docker.internal` point at your computer on Linux too, as Docker Desktop already does.
+The tag is the version with a `v` plus `-standalone`. `-e ANTHROPIC_API_KEY` without `=value` reads the key from your shell, so it does not show in `ps`; a local model is `-e LLM_MODEL=<name> -e LLM_API_BASE=http://host.docker.internal:1234/v1`. Use `-p 127.0.0.1:8080:8080` to keep it off the network. `--add-host` makes `host.docker.internal` point at your computer on Linux too, as Docker Desktop already does.
 
 ## 3. Create the admin account
 

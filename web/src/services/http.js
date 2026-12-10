@@ -58,3 +58,36 @@ export const post = (c, b = {}) => http('POST', c, b)
 export const put = (c, b = {}) => http('PUT', c, b)
 export const patch = (c, b = {}) => http('PATCH', c, b)
 export const del = (c) => http('DELETE', c)
+
+/**
+ * Envia um corpo binário cru (o `.tar.gz` do SAST) com progresso. `fetch` não dá
+ * progresso de upload; o XHR dá. Mesma sessão e mesmo cabeçalho anti-CSRF do `http`.
+ */
+export function enviarBinario(caminho, blob, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', caminho)
+    xhr.withCredentials = true
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.setRequestHeader('X-RoqueShield', '1')
+    xhr.setRequestHeader('Content-Type', blob.type || 'application/gzip')
+    if (onProgress) {
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+      }
+    }
+    xhr.onload = () => {
+      let dado = null
+      try {
+        dado = JSON.parse(xhr.responseText)
+      } catch {
+        dado = xhr.responseText
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(dado)
+      if (xhr.status === 401) ouvintesDe401.forEach((fn) => fn())
+      reject(new ErroHttp(xhr.status, dado?.detail ?? dado))
+    }
+    xhr.onerror = () => reject(new ErroHttp(0, 'sem resposta'))
+    xhr.send(blob)
+  })
+}

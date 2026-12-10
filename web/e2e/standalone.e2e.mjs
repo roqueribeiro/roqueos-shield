@@ -141,6 +141,27 @@ try {
       const escopo = await (await fetch(`${BASE}/settings/scope`, { headers: { cookie } })).json()
       assert.ok(escopo.allowlist.includes('10.20.30.40'), 'liberar não gravou no escopo')
       ok(`${nome} rede interna liberada no escopo pela tela, e o assistente segue`)
+
+      // Código (SAST) pelo navegador: o campo vira o nome do projeto, o pacote sobe e o
+      // assistente pula do envio para a revisão (código não tem perfil nem escopo de rede).
+      await p.getByRole('button', { name: 'Voltar' }).filter({ visible: true }).last().click()
+      await espera(p, 400)
+      await p.locator('.ros-pentest__cards').getByText('Código (SAST)', { exact: true }).click()
+      await p.waitForSelector('text=Escolher pasta', { timeout: 5000 })
+      assert.ok(await avancar.isDisabled(), 'avançou sem código escolhido')
+      const { gzipSync } = await import('node:zlib')
+      const tar = Buffer.alloc(1024) // um .tar vazio (dois blocos zerados) basta para a seleção
+      await p.locator('input[type=file][accept*="tar.gz"]').setInputFiles({
+        name: 'meu-app.tar.gz',
+        mimeType: 'application/gzip',
+        buffer: gzipSync(tar),
+      })
+      await p.waitForSelector('.ros-pentest__codigo-selecao', { timeout: 5000 })
+      assert.equal(await p.locator('.ros-pentest__codigo input').first().inputValue(), 'meu-app')
+      await avancar.click()
+      await p.waitForSelector('text=Revisar e autorizar', { timeout: 5000 })
+      await p.screenshot({ path: `${SHOTS}/${nome}-codigo-revisao.png` })
+      ok(`${nome} código (SAST): pacote escolhido, nome do projeto e revisão direta`)
     }
 
     for (const secao of SECOES) {

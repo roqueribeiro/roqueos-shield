@@ -25,7 +25,7 @@
 **O RoqueShield coloca as ferramentas do Kali na mão de uma IA que ataca os seus próprios sistemas como um invasor faria, e diz até onde ela chegou.** É para quem constrói e mantém os próprios apps, sites e servidores e não tem como pagar um time de segurança: um container com tela web, API REST, CLI e servidor MCP, rodando em modelos locais, da primeira linha de código até a produção.
 
 > [!NOTE]
-> **Versão 0.7.18, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use só contra o que é seu ou que você tem autorização por escrito para testar ([SECURITY.md](SECURITY.md), em inglês).
+> **Versão 0.7.19, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use só contra o que é seu ou que você tem autorização por escrito para testar ([SECURITY.md](SECURITY.md), em inglês).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/contexto.escuro.svg">
@@ -46,13 +46,25 @@
 
 ## Começar em um minuto
 
-No macOS, no Linux ou no Windows com WSL, com o Docker rodando:
+No macOS, no Linux ou no Windows com WSL, com o Docker rodando, um comando sobe o shield, o modelo de IA e um alvo de laboratório:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh \
+  | ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1 sh -s -- --lab
 ```
 
-Ele confere o Docker e a memória dele, sobe um container em `127.0.0.1`, espera ficar saudável e abre o navegador em `http://localhost:8080` com o código de primeiro uso já preenchido. Você escolhe um e-mail e uma senha, aponta a **IA** para o seu modelo (um LM Studio ou Ollama local serve), depois **Novo scan**, o endereço, e só o que você tem autorização para testar. Para testar uma aplicação na sua própria máquina, use `host.docker.internal` no lugar de `localhost`: a tela explica e troca para você.
+Esse é um modelo local (LM Studio, Ollama, vLLM, LiteLLM): os achados não saem da sua rede e não há conta por token. Com um modelo de nuvem, passe a chave do provedor no lugar do endereço: `ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-...`. Sem modelo, o `curl ... | sh` puro também funciona e o modelo se escolhe depois em **Configurações > IA**.
+
+Ele confere o Docker e a memória dele, sobe o container, espera ficar saudável, abre o navegador com o código de primeiro uso já preenchido e termina com os dois endereços para abrir:
+
+```text
+  Neste computador:      http://localhost:8080
+  Na rede:               http://192.168.1.20:8080
+  Modelo de IA:          qwen3.6-35b (http://host.docker.internal:1234)
+  Laboratório:           Juice Shop liberado como alvo: http://juice-shop:3000
+```
+
+Você escolhe um e-mail e uma senha, depois **Novo scan** com `http://juice-shop:3000`. O `--lab` sobe o OWASP Juice Shop ao lado do shield, já no escopo; sem ele, você testa só os seus alvos. A chave vai ao container pelo nome, nunca na linha de comando, e nunca é impressa. A tela fica na rede para um celular ou um colega abrirem; `--local` prende em `127.0.0.1`. Para testar uma aplicação na sua própria máquina, use `host.docker.internal` no lugar de `localhost`: a tela explica e troca para você.
 
 Esse container é o produto inteiro: o motor, a tela, a API com Swagger, o servidor MCP, o Redis e o OWASP ZAP. O caminho passo a passo, com o que você deve ver na tela, é o [COMECAR.md](docs/pt-BR/COMECAR.md); atualizar, backup e o compose de produção estão no [OPERACAO.md](docs/pt-BR/OPERACAO.md). O [install.sh](install.sh) é curto e comentado, se preferir ler antes o que vai rodar.
 
@@ -139,6 +151,7 @@ Ainda não há promessa de compatibilidade entre versões menores.
 
 - **O motor Hermes ainda não tem perímetro de rede.** O escopo é conferido uma vez, antes do lançamento; depois disso nada impede que ele alcance outro host, e a chave do modelo entra no container operador. Ligue só onde toda investigação ao vivo pode agir sobre o alvo. Lista completa: [HERMES.md §8](docs/pt-BR/HERMES.md#8-limites-conhecidos).
 - **A coleira é defesa em profundidade, não sandbox.** Ligue o `AGENT_LIVE_EXECUTION` só num ambiente isolado.
+- **O instalador põe a tela na sua rede por padrão**, em HTTP puro atrás do login, para um celular ou um colega abrirem. Numa rede que não é sua, passe `--local` para ficar em `127.0.0.1`.
 - **Dentro do container standalone todos os processos rodam com o mesmo usuário**: o isolamento entre motor, ZAP e Redis é por processo ([SECURITY.md](SECURITY.md)).
 - **A ajuda da CLI e as mensagens de erro da API estão em português.** A tela e a documentação estão em inglês e em português do Brasil.
 - **O Nuclei é o passo lento**: uns 8 minutos no Juice Shop. **O DAST é fraco atrás de login** e em endpoint JSON, como mostram os números do Juice Shop.
