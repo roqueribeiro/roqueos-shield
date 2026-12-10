@@ -54,13 +54,25 @@
 
 ## Começar em um minuto
 
-No macOS, no Linux ou no Windows com WSL, com o Docker rodando:
+No macOS, no Linux ou no Windows com WSL, com o Docker rodando, um comando sobe o shield, o modelo de IA e um alvo de laboratório:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh \
+  | ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-... sh -s -- --lab
 ```
 
-Ele confere o Docker e a memória dele, sobe um container em `127.0.0.1`, espera ficar saudável e abre o navegador em `http://localhost:8080` com o código de primeiro uso já preenchido. Você escolhe um e-mail e uma senha, depois **Novo scan**, o endereço, e só o que você tem autorização para testar. Para testar uma aplicação na sua própria máquina, use `host.docker.internal` no lugar de `localhost`: a tela explica e troca para você.
+Com um modelo local (LM Studio, Ollama, vLLM, LiteLLM), passe o endereço dele no lugar da chave de nuvem: `ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1`. Sem nenhuma das três, o `curl ... | sh` puro também funciona e o modelo se escolhe depois em **Configurações > IA**.
+
+Ele confere o Docker e a memória dele, sobe o container, espera ficar saudável, abre o navegador com o código de primeiro uso já preenchido e termina com os dois endereços para abrir:
+
+```text
+  Neste computador:      http://localhost:8080
+  Na rede:               http://192.168.1.20:8080
+  Modelo de IA:          anthropic/claude-sonnet-4-6
+  Laboratório:           Juice Shop liberado como alvo: http://juice-shop:3000
+```
+
+Você escolhe um e-mail e uma senha, depois **Novo scan** com `http://juice-shop:3000`. O `--lab` sobe o OWASP Juice Shop ao lado do shield, já no escopo; sem ele, você testa só os seus alvos. A chave vai ao container pelo nome, nunca na linha de comando, e nunca é impressa. A tela fica na rede para um celular ou um colega abrirem; `--local` prende em `127.0.0.1`. Para testar uma aplicação na sua própria máquina, use `host.docker.internal` no lugar de `localhost`: a tela explica e troca para você.
 
 Esse container é o produto inteiro: o motor, a tela, a API com Swagger, o servidor MCP, o Redis e o OWASP ZAP. Nada mais para instalar.
 

@@ -54,13 +54,25 @@
 
 ## Get started in one minute
 
-On macOS, Linux or Windows WSL, with Docker running:
+On macOS, Linux or Windows WSL, with Docker running, one command brings up the shield, the AI model and a lab target:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh \
+  | ROQUESHIELD_MODEL=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=sk-ant-... sh -s -- --lab
 ```
 
-It checks Docker and its memory, starts one container on `127.0.0.1`, waits until it is healthy and opens your browser at `http://localhost:8080` with the first-run code already filled in. You pick an e-mail and a password, then **New scan**, the address, and only what you are authorized to test. To test an app on your own machine, use `host.docker.internal` instead of `localhost`: the screen explains it and swaps it for you.
+With a local model (LM Studio, Ollama, vLLM, LiteLLM), give its address instead of a cloud key: `ROQUESHIELD_MODEL=qwen3.6-35b ROQUESHIELD_LLM_URL=http://localhost:1234/v1`. Without any of the three, plain `curl ... | sh` also works and you choose the model later in **Settings > AI**.
+
+It checks Docker and its memory, starts the container, waits until it is healthy, opens your browser with the first-run code already filled in and ends with the two addresses to open:
+
+```text
+  On this computer:      http://localhost:8080
+  On the network:        http://192.168.1.20:8080
+  AI model:              anthropic/claude-sonnet-4-6
+  Lab:                   Juice Shop authorized as a target: http://juice-shop:3000
+```
+
+You pick an e-mail and a password, then **New scan** with `http://juice-shop:3000`. `--lab` starts OWASP Juice Shop next to the shield, already in scope; drop it to test only your own targets. The key goes to the container by name, never on the command line, and is never printed. The screen is on the network so a phone or a colleague can open it; `--local` keeps it on `127.0.0.1`. To test an app on your own machine, use `host.docker.internal` instead of `localhost`: the screen explains it and swaps it for you.
 
 That container is the whole product: the engine, the web UI, the API with Swagger, the MCP server, Redis and OWASP ZAP. Nothing else to install.
 

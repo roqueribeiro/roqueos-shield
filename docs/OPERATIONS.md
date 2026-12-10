@@ -152,7 +152,7 @@ For an agent or a pipeline that should only read, give it a `viewer` or `auditor
 - Signing out, changing the password or being deactivated ends **all** of that user's sessions. The last active admin cannot be deactivated or demoted.
 - Sessions last `SESSION_TTL_HOURS` (12 by default).
 - After 5 wrong passwords in a row for the same e-mail **from the same IP**, login for that pair waits 30 s, and the wait doubles with each new error up to 15 min. The owner, from another IP, still gets in. One IP is only slowed down after 50 errors across all e-mails. The counters live in the API's memory, so restarting the container clears them.
-- With the default `-p 127.0.0.1:8080:8080`, every client arrives with the Docker bridge address, so in practice the wait applies per e-mail. Behind a proxy, see section 6.
+- Through Docker's port publishing (`install.sh` uses `-p 8080:8080`, or `127.0.0.1:8080:8080` with `--local`), every client can arrive with the Docker bridge address, so in practice the wait applies per e-mail. Behind a proxy, see section 6.
 
 **SSO.** With `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` set (and `OIDC_REDIRECT_URI`), login through the identity provider (Entra ID, Keycloak, Okta) appears next to the password login. A user created by SSO gets `OIDC_DEFAULT_ROLE`, `viewer` by default.
 
@@ -165,7 +165,7 @@ The shield does not terminate TLS. To use it from another machine, put a reverse
 
 Without `FORWARDED_ALLOW_IPS`, everyone shows up with the proxy's IP and the login brake treats them as one client.
 
-Do the first run **before** publishing the port beyond `127.0.0.1`. Never publish port 8080 as plain HTTP on a network that is not yours.
+`install.sh` publishes the port on your network by default, so a phone or a colleague on the same network opens the screen: plain HTTP, behind the login, and the first admin needs the first-run code that only the computer running the container has. Do the first run right after installing. On a network that is not yours (a café, an event, a client's office), pass `--local`, and never publish port 8080 as plain HTTP to the internet.
 
 ## 7. Scope and authorization
 

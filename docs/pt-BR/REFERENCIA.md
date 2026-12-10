@@ -31,21 +31,31 @@ Script POSIX `sh` que sobe o container standalone. É fixado numa versão: `VERS
 curl -fsSL https://raw.githubusercontent.com/roqueribeiro/roqueos-shield/main/install.sh | sh
 curl -fsSL .../install.sh | sh -s -- --update        # vai para a versão deste script, mantém os dados
 curl -fsSL .../install.sh | sh -s -- --no-browser    # não abre o navegador
+curl -fsSL .../install.sh | ROQUESHIELD_MODELO=anthropic/claude-sonnet-4-6 ANTHROPIC_API_KEY=... sh -s -- --lab
 ```
 
 | Flag | Efeito |
 | --- | --- |
 | `--update` (ou `--atualizar`) | Se o container roda outra imagem, baixa a deste script, remove o container e cria de novo na mesma porta e no mesmo volume. Com a mesma imagem, só garante que ele está rodando |
 | `--no-browser` (ou `--nao-abrir`) | Não abre o navegador |
+| `--lab` (ou `--laboratorio`) | Sobe também o OWASP Juice Shop (`bkimminich/juice-shop:v19.1.1`, fixado por digest) como `<nome>-juice-shop` na rede `<nome>-lab`, com o apelido `juice-shop`; o shield entra nessa rede e `juice-shop` vai para a `TARGET_ALLOWLIST` |
+| `--local` | Publica a porta só em `127.0.0.1`. Sem ele a porta sai em todas as interfaces, e outros aparelhos da rede abrem a tela |
 | `-h`, `--help` | Imprime o cabeçalho do script. Pelo pipe (`curl ... \| sh`) o script não tem arquivo para ler e imprime a URL dele |
 | qualquer outra | Sai com 1 e `opção desconhecida: <arg>` |
 
 | Variável (inglês / português) | Default | Efeito |
 | --- | --- | --- |
-| `ROQUESHIELD_PORT` / `ROQUESHIELD_PORTA` | `8080` | Porta no seu computador, publicada só em `127.0.0.1`. De 1 a 65535 |
+| `ROQUESHIELD_PORT` / `ROQUESHIELD_PORTA` | `8080` | Porta no seu computador (todas as interfaces; `127.0.0.1` com `--local`). De 1 a 65535 |
+| `ROQUESHIELD_MODEL` / `ROQUESHIELD_MODELO` | vazio | Vira `LLM_MODEL` no container |
+| `ROQUESHIELD_LLM_URL` | vazio | Vira `LLM_API_BASE`. `localhost`, `127.0.0.1` e `[::1]` são trocados por `host.docker.internal` |
+| `ROQUESHIELD_LLM_KEY` / `ROQUESHIELD_LLM_CHAVE` | vazio | Vira `LLM_API_KEY` |
+| `ROQUESHIELD_LAB` / `ROQUESHIELD_LABORATORIO` | vazio | `1`, `true` ou `yes`: o mesmo que `--lab` |
+| `ROQUESHIELD_LOCAL` | vazio | `1`, `true` ou `yes`: o mesmo que `--local` |
 | `ROQUESHIELD_VERSION` / `ROQUESHIELD_VERSAO` | a do script (`v0.5.1`) | Prefixo da tag da imagem; recebe `-standalone` no fim |
 | `ROQUESHIELD_NAME` / `ROQUESHIELD_NOME` | `roqueshield` | Nome do container e do volume. Letras, números, `.`, `-`, `_`, começando por letra ou número |
-| `ROQUESHIELD_NO_BROWSER` / `ROQUESHIELD_NAO_ABRIR` | vazio | Qualquer valor não vazio pula o navegador (inclusive `0`) |
+| `ROQUESHIELD_NO_BROWSER` / `ROQUESHIELD_NAO_ABRIR` | vazio | `1`, `true` ou `yes` pula o navegador |
+
+Os nomes do próprio motor também passam quando estão no seu shell: `LLM_MODEL`, `LLM_API_BASE`, `LLM_API_KEY`, `LLM_INVESTIGATION_MODEL`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `TARGET_ALLOWLIST`, `AGENT_LIVE_EXECUTION`. Cada um vai como `docker run -e NOME` sem valor, e o docker lê do ambiente do script: nenhuma chave em linha de comando, nenhuma impressa. Campo definido assim fica travado nas configurações da tela.
 
 Com as duas definidas, vale a em inglês. As mensagens saem em português quando `LC_ALL`, `LC_MESSAGES` ou `LANG` começa com `pt`, e em inglês nos outros casos.
 
@@ -54,11 +64,13 @@ O que ele faz, em ordem:
 1. Confere se o `docker` existe e responde (`docker info`), com mensagem própria para "permission denied" no Linux.
 2. Lê a memória do Docker. Abaixo de 5632 MiB avisa que o RoqueShield pede 6 GB e que um scanner pode ser interrompido no meio, e o scan sai com cobertura incompleta. Não para.
 3. Baixa a imagem (cerca de 1,2 GB na primeira vez). Se o pull falha e a imagem já está no computador, usa ela.
-4. Sobe o container: `-p 127.0.0.1:<porta>:8080`, `--shm-size=1g`, `--stop-timeout 30`, `--restart unless-stopped`, `--add-host host.docker.internal:host-gateway` (para um scan alcançar um app na sua máquina, no Linux também) e `-v <nome>:/data`. Container que já existe é ligado, retomado ou deixado rodando; nunca é recriado sem `--update`.
-5. Espera até 3 minutos pelo health check (`/health`). Em `unhealthy`, imprime as últimas 30 linhas do log e sai com 1.
-6. Pergunta ao `GET /setup` se o primeiro admin já existe. Se não, lê `/data/secrets/SETUP_CODE` dentro do container e abre o navegador por uma página local (modo 0600, numa pasta que só você lê, apagada em 5 minutos) que redireciona para `http://localhost:<porta>/#setup=<código>`. O código vai no fragmento da URL, que o navegador nunca manda ao servidor, e nunca é impresso nem posto numa linha de comando.
+4. Com `--lab`, cria a rede e sobe o Juice Shop (ou religa).
+5. Sobe o container: `-p <porta>:8080` (`127.0.0.1:<porta>:8080` com `--local`), `--shm-size=1g`, `--stop-timeout 30`, `--restart unless-stopped`, `--add-host host.docker.internal:host-gateway` (para um scan alcançar um app na sua máquina, e o container um servidor de modelo nela, no Linux também), a lista de `-e NOME` acima, um rótulo `roqueshield.config` com o SHA-256 da configuração e `-v <nome>:/data`. Container que já existe é ligado, retomado ou deixado rodando. Ele é recriado, com o volume, só com `--update` para outra imagem (que herda do antigo o modelo, as chaves, a rede do laboratório e o `--local`) ou quando esta rodada traz uma configuração cujo hash difere do rótulo. Rodar sem nada nunca recria: não corta scan em andamento nem perde o modelo.
+6. Espera até 3 minutos pelo health check (`/health`). Em `unhealthy`, imprime as últimas 30 linhas do log e sai com 1.
+7. Pergunta ao `GET /setup` se o primeiro admin já existe. Se não, lê `/data/secrets/SETUP_CODE` dentro do container e abre o navegador por uma página local (modo 0600, numa pasta que só você lê, apagada em 5 minutos) que redireciona para `http://localhost:<porta>/#setup=<código>`. O código vai no fragmento da URL, que o navegador nunca manda ao servidor, e nunca é impresso nem posto numa linha de comando.
+8. Imprime o endereço neste computador e na rede (o IP da interface da rota padrão), o modelo com que o container roda de fato (lido dele, com o host do servidor e sem chave) e o alvo do laboratório.
 
-O que ele não faz: publicar a porta além de `127.0.0.1`, pedir `sudo`, instalar o Docker, ou mexer em qualquer coisa fora do container e do volume dele. Todo passo mora em funções chamadas por `main()` na última linha, então um download cortado no meio não roda nada.
+O que ele não faz: pedir `sudo`, instalar o Docker, ou mexer em qualquer coisa fora dos containers, do volume e da rede do laboratório dele. Todo passo mora em funções chamadas por `main()` na última linha, então um download cortado no meio não roda nada.
 
 ## 2. A CLI roqueshield
 
