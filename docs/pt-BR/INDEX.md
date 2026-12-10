@@ -6,6 +6,7 @@ Por onde começar depende do que você quer. Todo documento abaixo tem o par em 
 
 | Quero... | Leia |
 | --- | --- |
+| **Saber por que ele existe e o que faz** | [o README](../../README.pt-BR.md#por-que-existe): a invasão que deu origem a ele, a IA que ataca com as ferramentas do Kali, o gate local no editor, os modelos locais |
 | **Instalar e rodar o primeiro scan** | [COMECAR.md](COMECAR.md): um comando, o código de primeiro uso, um alvo de laboratório, o primeiro scan Web |
 | **Operar no dia a dia ou em produção** | [OPERACAO.md](OPERACAO.md): atualizar, backup e restauração, compose de produção, contas, escopo e autorização |
 | **Entender uma falha** | [QUANDO-QUEBRA.md](QUANDO-QUEBRA.md): sintoma, causa, o que fazer |

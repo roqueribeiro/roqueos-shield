@@ -177,7 +177,24 @@ uv run --frozen --extra dev python scripts/regua.py mutacao                  # s
 
 `--metricas ARQUIVO` acrescenta o resultado no formato do Prometheus; a régua noturna do shield central (rede-casa `shield-regua/`) roda todos os gabaritos contra a produção e dispara `ShieldReguaEtapaReprovou` dizendo qual etapa reprovou.
 
-A linha de base (`tests/regua/linha_de_base.json`) é catraca: `--atualizar` só grava melhora; gravar piora exige editar o arquivo à mão, com o motivo no commit. Medido em 20/11/2026: toda camada dos nossos gabaritos com recall 100% e 0 falso positivo, menos o ZAP no alvo de laboratório (1 falso positivo, um DOM XSS numa página sem JavaScript); Juice Shop com ZAP 3/7 e nuclei 1/2; OWASP Benchmark Python +24% e Java +44%; a triagem da IA descartou 3% dos falsos positivos e 0% dos achados reais (piso 0 com folga de 3 casos, porque o modelo não é determinístico). O README tem a tabela inteira. Localmente sem checkov a camada de IaC imprime `NÃO MEDIDA` em vez de passar, a mesma regra que o contrato do silêncio aplica aos scanners.
+A linha de base (`tests/regua/linha_de_base.json`) é catraca: `--atualizar` só grava melhora; gravar piora exige editar o arquivo à mão, com o motivo no commit. Medido em 20/11/2026: toda camada dos nossos gabaritos com recall 100% e 0 falso positivo, menos o ZAP no alvo de laboratório (1 falso positivo, um DOM XSS numa página sem JavaScript); Juice Shop com ZAP 3/7 e nuclei 1/2; OWASP Benchmark Python +24% e Java +44%; a triagem da IA descartou 3% dos falsos positivos e 0% dos achados reais (piso 0 com folga de 3 casos, porque o modelo não é determinístico). A tabela inteira:
+
+| O quê | Gabarito | Resultado |
+| --- | --- | --- |
+| SAST, 8 linguagens (Python, JS, TS, Java, Go, PHP, Ruby, C#) | nosso: 38 defeitos plantados e 13 controles limpos, uma camada por linguagem | 38/38, CWE certa em todos, 0 falso positivo |
+| IaC (Terraform, Kubernetes, Dockerfile) | nosso: 9 configurações erradas plantadas | 9/9 |
+| Dependências (npm, pip, Go, Maven, Bundler) | nosso: 5 CVEs conhecidas (o Log4Shell entre elas) e um lockfile limpo | 5/5, 0 falso positivo |
+| Imagem de container | uma imagem antiga e pinada, 4 CVEs conhecidas | 4/4 |
+| Segredos | 4 credenciais geradas num histórico git de verdade | 4/4 |
+| DAST no nosso alvo de laboratório | XSS, SQLi, injeção de comando, path traversal, open redirect, flags de cookie, `.git` e `.env` expostos, cada um com a versão segura | ZAP 7/7 (1 falso positivo: DOM XSS numa página sem JavaScript), nuclei 2/2, nmap 1/1 |
+| **DAST no OWASP Juice Shop** (de terceiros) | 9 falhas documentadas alcançáveis sem login | ZAP 3/7, nuclei 1/2 |
+| **SAST no OWASP Benchmark** (de terceiros; nota = acerto menos falso positivo por categoria, 0 é chutar) | Python, 1.230 casos | **+24%** (59% de acerto, 34% de falso positivo); zero acerto em LDAP, XPath e trust boundary |
+| | Java, 2.740 casos | **+44%** (88% de acerto, 44% de falso positivo) |
+| Triagem da IA numa amostra do Benchmark (modelo local no DGX) | 60 achados reais e 60 falsos positivos conhecidos | descartou 3% dos falsos positivos e 0% dos reais |
+
+As duas linhas de terceiros são as honestas: os nossos gabaritos foram escritos junto com o ruleset e mostram que a ferramenta acha o que plantamos. Os números externos mostram onde ela é fraca (precisão de taint em Python, endpoint atrás de login e com corpo JSON no DAST, uma triagem de IA segura mas que quase não tira ruído). O que a régua pegou no primeiro dia, e está consertado: projeto só em TypeScript rodava 13 regras e não achava nada; injeção de comando em Java e C# e o `InsecureSkipVerify` do Go não tinham regra; execução de comando saía classificada como injeção de código; o ZAP compartilhado vazava o header de autenticação de um usuário para os scans de outros, o re-scan não percorria a aplicação e o alerta velho voltava depois do conserto.
+
+ Localmente sem checkov a camada de IaC imprime `NÃO MEDIDA` em vez de passar, a mesma regra que o contrato do silêncio aplica aos scanners.
 
 ## 12. O que rodar, por tipo de alvo
 

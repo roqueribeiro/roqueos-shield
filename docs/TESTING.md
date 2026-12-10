@@ -177,7 +177,24 @@ uv run --frozen --extra dev python scripts/regua.py mutacao                  # a
 
 `--metricas FILE` appends the results in Prometheus format; the nightly ruler of the central shield (rede-casa `shield-regua/`) runs every answer key against production and raises `ShieldReguaEtapaReprovou` naming the step that failed.
 
-The baseline (`tests/regua/linha_de_base.json`) is a ratchet: `--atualizar` only records an improvement; recording a worse result means editing the file by hand, with the reason in the commit. Measured on 2026-11-20: every layer of our answer keys at 100% recall with 0 false positives, except ZAP on the lab app (1 false positive, a DOM XSS on a page with no JavaScript); Juice Shop ZAP 3/7 and nuclei 1/2; OWASP Benchmark Python +24% and Java +44%; AI triage dismissed 3% of the false positives and 0% of the real findings (baseline floor 0 with a 3-case tolerance, because the model is not deterministic). The README has the full table. Locally without checkov the IaC layer prints `NÃO MEDIDA` instead of passing, the same rule the silence contract applies to scanners.
+The baseline (`tests/regua/linha_de_base.json`) is a ratchet: `--atualizar` only records an improvement; recording a worse result means editing the file by hand, with the reason in the commit. Measured on 2026-11-20: every layer of our answer keys at 100% recall with 0 false positives, except ZAP on the lab app (1 false positive, a DOM XSS on a page with no JavaScript); Juice Shop ZAP 3/7 and nuclei 1/2; OWASP Benchmark Python +24% and Java +44%; AI triage dismissed 3% of the false positives and 0% of the real findings (baseline floor 0 with a 3-case tolerance, because the model is not deterministic). The full table:
+
+| What | Answer key | Result |
+| --- | --- | --- |
+| SAST, 8 languages (Python, JS, TS, Java, Go, PHP, Ruby, C#) | ours: 38 planted defects and 13 clean controls, one layer per language | 38/38, right CWE on all, 0 false positives |
+| IaC (Terraform, Kubernetes, Dockerfile) | ours: 9 planted misconfigurations | 9/9 |
+| Dependencies (npm, pip, Go, Maven, Bundler) | ours: 5 known CVEs (Log4Shell among them) and a clean lockfile | 5/5, 0 false positives |
+| Container image | a pinned old image, 4 known CVEs | 4/4 |
+| Secrets | 4 generated credentials in a real git history | 4/4 |
+| DAST on our lab app | XSS, SQLi, command injection, path traversal, open redirect, cookie flags, exposed `.git` and `.env`, each with a safe twin | ZAP 7/7 (1 false positive: DOM XSS on a page with no JavaScript), nuclei 2/2, nmap 1/1 |
+| **DAST on OWASP Juice Shop** (third party) | 9 documented flaws reachable without login | ZAP 3/7, nuclei 1/2 |
+| **SAST on OWASP Benchmark** (third party, score = hit rate minus false-positive rate per category, 0 is guessing) | Python, 1,230 cases | **+24%** (59% hit, 34% false positives); zero hits on LDAP, XPath and trust boundary |
+| | Java, 2,740 cases | **+44%** (88% hit, 44% false positives) |
+| AI triage on a Benchmark sample (local model on the DGX) | 60 real findings and 60 known false positives | dismissed 3% of the false positives and 0% of the real ones |
+
+The two third-party rows are the honest ones: our own answer keys were written next to the ruleset, and they show the tool finds what we planted. The external numbers show where it is weak (taint precision in Python, login-protected and JSON endpoints in DAST, an AI triage that is safe but barely removes noise). What the ruler caught on its first day, and is fixed: TypeScript-only projects ran 13 rules and found nothing; Java and C# command injection and Go `InsecureSkipVerify` had no rule; command execution was classified as code injection; the shared ZAP daemon leaked one user's auth header into other scans, re-scans did not crawl, and old alerts came back after a fix.
+
+ Locally without checkov the IaC layer prints `NÃO MEDIDA` instead of passing, the same rule the silence contract applies to scanners.
 
 ## 12. What to run, by target type
 

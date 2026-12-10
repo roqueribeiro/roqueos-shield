@@ -109,7 +109,7 @@ The name below is `wapiti`, as an example. File `wapiti_adapter.py`, class `Wapi
 
    **What the gate demands:** `python scripts/check_no_silence.py` reads every function of the adapter by AST (all except `health` and `cleanup`). It fails an `except` that ends in emptiness (`return []`, `return {}`, an empty `RawResults`, `continue`, `pass`) with no `raise` and no gap recorded; a `poll` that decides by `task.done()` without reading `task.result()`; a success payload built inside an `except`; and a `fetch_results` that builds an empty result and never raises. Measured: the `poll` from the template in `.claude/skills/cai-add-adapter/SKILL.md`, which decides by `task.done()` alone, fails this gate with exit 1. The escape is `# silencio-ok: <reason>` on the `except` line, for the empty result that really is correct.
 
-   **And the docs gate:** the count of adapters is the count of `*_adapter.py` files. `check_docs_fresh.py` reads every "N adapters" written in digits in `README.md` and [ARCHITECTURE.md](ARCHITECTURE.md), and a new file fails it until they say the new number. The README writes its count in words ("Fifteen adapters"), which the gate does not read: update that one by hand.
+   **And the docs gate:** the count of adapters is the count of `*_adapter.py` files. `check_docs_fresh.py` reads every "N adapters" written in digits in `README.md` and [ARCHITECTURE.md](ARCHITECTURE.md), and a new file fails it until they say the new number.
 
 3. **Normalize into the canonical `Finding`.** No variant, no extra field. `source_tool` is `self.name`; `severity` is the scanner's own heuristic, never adjusted for the target's context (that is the AI triage's job, in `ai_triage.adjusted_severity`). Fill `source_rule_id`, `vuln_id`, `cwe` and `evidence` when the tool gives them, and cut huge evidence. When two findings of the same rule are different things (a rotated secret, two commits), set `dedup_discriminator`, or dedup merges them into one.
 
@@ -149,7 +149,7 @@ The name below is `wapiti`, as an example. File `wapiti_adapter.py`, class `Wapi
 
 9. **Docs and the rest of the wiring.** In the same commit as the code:
 
-   - a row in the adapters table of `README.md` and `README.pt-BR.md`, and the new count;
+   - a row in the scanner table of `docs/ARCHITECTURE.md` and `docs/pt-BR/ARQUITETURA.md`, and the new count in both READMEs (text and badge);
    - the scanner in [ARCHITECTURE.md](ARCHITECTURE.md) and its pair `docs/pt-BR/ARQUITETURA.md`;
    - its category in `_CATEGORY_BY_TOOL` (`ai_bundle.py`); a tool missing there goes into the AI Fix Bundle as `infra`;
    - the option in `.claude/skills/cai-scan/SKILL.md`;
@@ -182,5 +182,5 @@ The rule that holds for everything above: **mutation test**. Break on purpose wh
 - **It always comes out in `scanners_skipped` with "health check falhou"** (health check failed): the binary is not in the image, or the service or credential is missing. `/health/full` lists missing binaries under `ausentes` once the tool is in `esperados`.
 - **The API answers 422 on `options`**: the scanner or the field is not in `ACEITAS`.
 - **The silence gate fails on a line you consider correct**: decide which of the three levels the case is. If empty is really the result, `# silencio-ok: <reason>` on the `except` line; the written reason is what the review reads.
-- **The docs gate fails after the new file**: the adapter count. Update the number in `ARCHITECTURE.md` (and the word in `README.md`).
+- **The docs gate fails after the new file**: the adapter count. Update the number in `ARCHITECTURE.md` and in both READMEs.
 - **Scans that break once the scanner is in**: [WHEN-IT-BREAKS.md](WHEN-IT-BREAKS.md).
