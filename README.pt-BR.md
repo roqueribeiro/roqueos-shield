@@ -137,7 +137,7 @@ Antes de qualquer coisa rodar contra um alvo, ele passa por uma checagem de esco
 | --- | --- | --- |
 | Suíte de testes (`pytest`) | **1098 passam, 0 falham**, 22 pulados | Linux, Python 3.13, 10/12/2026 |
 | Integração contínua | verde na `main`: lint, tipos, testes, os gates de silêncio e efetividade, docs, diagramas, as duas imagens buildando, a tela standalone de ponta a ponta | GitHub Actions em todo pull request |
-| Imagens publicadas | `v0.7.17` e `v0.7.17-standalone`, amd64 e arm64; imagem do operador `roqueos-shield-operador:v0.7.17`, amd64 | lista de tags do Docker Hub, lida em 10/12/2026 |
+| Imagens publicadas | `v0.7.19` e `v0.7.19-standalone`, amd64 e arm64; imagem do operador `roqueos-shield-operador:v0.7.18`, amd64 | lista de tags do Docker Hub, lida em 10/12/2026 às 22:10 UTC |
 | Instalação em um comando e primeiro uso | instalador, código de primeiro uso, liberar um alvo de laboratório, scan Web no OWASP Juice Shop (49 achados, de 8m35s a 13m), as quatro abas do resultado, o PDF, `--update` mantendo dados e porta | macOS, imagem candidata, 07/11/2026 |
 | Dentro do RoqueOS | o servidor do RoqueOS 1.56.2 implanta motor e operador `v0.7.16` com o motor Hermes ligado, três subagentes vistos fechando no grafo ao vivo | registro de deploy de 07/12/2026; não medido de novo para este README |
 | Hermes contra o Juice Shop do lab | 3 desafios resolvidos em 1.800 s, contra 1 do laço com coleira em 319 s, mesmo modelo local | `scripts/placar_agentes.py`, uma rodada de cada, só dificuldade 1, 05/12/2026 |
