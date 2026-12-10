@@ -99,7 +99,12 @@ FROM debian:bookworm-slim AS nuclei-templates
 ARG TARGETARCH
 ARG NUCLEI_VERSION=3.11.1
 ARG NUCLEI_TEMPLATES_MIN=2000
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip \
+# Versão dos templates pinada pela tag do repositório. O `-update-templates` pergunta ao
+# `api.github.com` qual é a "latest", sem token: no runner compartilhado do CI o limite
+# anônimo estoura e o download falha calado (2 templates em vez de ~14 mil, medido em
+# 10/12/2026). Clonar a tag não passa pela API e deixa o build reproduzível.
+ARG NUCLEI_TEMPLATES_VERSION=10.5.4
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip git \
     && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
     curl -fsSL -o /tmp/nuclei.zip "https://github.com/projectdiscovery/nuclei/releases/download/v${NUCLEI_VERSION}/nuclei_${NUCLEI_VERSION}_linux_${TARGETARCH:-amd64}.zip" \
@@ -111,8 +116,10 @@ RUN set -eux; \
 # que a imagem foi buildada inteira -- ate entao os estagios tinham sido
 # rodados um a um, e este erro so aparece no `docker build` completo.
 RUN set -eux; \
-    nuclei -update-templates -update-template-dir /opt/nuclei-templates; \
-    total="$(nuclei -tl -t /opt/nuclei-templates -silent 2>/dev/null | wc -l)"; \
+    git clone --quiet --depth 1 --branch "v${NUCLEI_TEMPLATES_VERSION}" \
+        https://github.com/projectdiscovery/nuclei-templates.git /opt/nuclei-templates; \
+    rm -rf /opt/nuclei-templates/.git; \
+    total="$(nuclei -duc -tl -t /opt/nuclei-templates -silent 2>/dev/null | wc -l)"; \
     echo "templates do nuclei: ${total}"; \
     if [ "${total}" -lt "${NUCLEI_TEMPLATES_MIN}" ]; then \
         echo "FALHA: so ${total} templates (piso ${NUCLEI_TEMPLATES_MIN}). O download" \
@@ -120,7 +127,7 @@ RUN set -eux; \
         exit 1; \
     fi; \
     echo "${total}" > /opt/nuclei-templates/TEMPLATE_COUNT; \
-    # O `-update-templates` cria as pastas com 0700. O build contava os templates como
+    # O antigo `-update-templates` criava as pastas com 0700. O build contava os templates como
     # root e passava, mas o worker roda como UID 1000 e não lia nenhuma: o nuclei saía
     # com "no templates provided" em todo scan desde a 0.4 (medido em 06/11/2026).
     chmod -R a+rX /opt/nuclei-templates

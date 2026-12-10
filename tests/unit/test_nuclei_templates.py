@@ -94,8 +94,13 @@ def test_dockerfile_confere_a_contagem_de_templates() -> None:
     ):
         fonte = Path(arquivo).read_text(encoding="utf-8")
         assert "NUCLEI_TEMPLATES_MIN" in fonte, f"{arquivo} sem piso de templates"
-        assert "nuclei -tl" in fonte, f"{arquivo} não conta o que baixou"
-        assert "-update-templates || true" not in fonte, f"{arquivo} ainda engole a falha"
+        assert "-tl -t /opt/nuclei-templates" in fonte, f"{arquivo} não conta o que baixou"
+        # Tag pinada e clonada: o `-update-templates` pergunta a "latest" à API do
+        # GitHub sem token e, no CI, o limite anônimo zerava o download (10/12/2026).
+        assert "NUCLEI_TEMPLATES_VERSION" in fonte, f"{arquivo} sem versão pinada"
+        assert "nuclei -update-templates -update-template-dir" not in fonte, (
+            f"{arquivo} volta a depender da API"
+        )
 
 
 async def test_falha_do_nuclei_registra_codigo_e_stderr(tmp_path, capsys) -> None:

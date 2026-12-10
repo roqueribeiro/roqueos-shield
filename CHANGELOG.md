@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Templates do nuclei pinados na tag `v10.5.4`** e clonados no build das duas imagens, em vez do `nuclei -update-templates`, que pergunta a "latest" à API do GitHub sem token: no runner do CI o limite anônimo fazia baixar 2 templates em vez de ~14 mil, e o piso do build barrava a imagem.
 - **O instalador publica a porta na rede por padrão**, para um celular ou um colega abrirem a tela; `--local` volta ao `127.0.0.1`. A tela pede login e o primeiro admin exige o código de primeiro uso.
 - **A tela do standalone recebe os consertos do QA do RoqueOS de 05 a 07/12**: a aba da IA conta só a triagem, erro do agente traduzido em vez do texto cru do servidor, 504/524 de proxy não encerram uma investigação viva, confiança e situação do achado no idioma, perfil escondido em scan de código, fases na ordem do engine (relatório antes de salvar), números no formato do idioma e sem as faixas coloridas laterais.
 
