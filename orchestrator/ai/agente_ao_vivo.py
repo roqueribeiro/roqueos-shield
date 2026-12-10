@@ -142,6 +142,81 @@ async def ler_do_achado(finding_id: UUID | str) -> dict[str, Any]:
     return {"disponivel": True, "agora": _agora(), "investigacao": investigacao}
 
 
+async def id_atual_do_achado(finding_id: UUID | str) -> str | None:
+    """O id da investigação mais recente do achado, ou ``None``. Nunca levanta.
+
+    Sem Redis devolve ``None``: quem chama usa só para separar a investigação nova da
+    anterior, e sem Redis não há tela acompanhando de qualquer forma.
+    """
+    from orchestrator.ai.ao_vivo import _cliente
+
+    try:
+        bruto = await _cliente().get(chave_do_achado(finding_id))
+    except Exception as e:  # noqa: BLE001
+        log.warning("agent.live_pointer_failed", finding_id=str(finding_id), error=str(e)[:200])
+        return None
+    if not bruto:
+        return None
+    return bruto.decode() if isinstance(bruto, bytes) else str(bruto)
+
+
+async def fechar_como_falha(
+    finding_id: UUID | str,
+    *,
+    anterior: str | None,
+    erro: BaseException,
+    scan_id: UUID | str | None,
+    titulo: str,
+    alvo: str,
+    dry_run: bool,
+    max_voltas: int,
+    publicar: Publicador | None = None,
+) -> None:
+    """A investigação em segundo plano morreu: a tela precisa saber, e saber por quê.
+
+    Se o motor chegou a publicar a investigação nova e ela ficou aberta, ela vira
+    ``falhou`` com o erro. Se nada foi publicado (morreu antes, por exemplo na trava de
+    escopo), nasce um documento ``falhou`` só para dizer isso. Investigação que já
+    terminou (concluída, cancelada, falhou) fica como está. Nunca levanta.
+    """
+    pub = publicar or _publicar_no_redis
+    try:
+        atual = await ler_do_achado(finding_id)
+        doc = atual.get("investigacao")
+        if doc and doc.get("id") != anterior:
+            if doc.get("estado") in {"concluida", "falhou", "cancelada"}:
+                return
+            texto = _limpo(f"{type(erro).__name__}: {erro}", 500)
+            doc.setdefault("passos", []).append(
+                {
+                    "n": len(doc.get("passos") or []) + 1,
+                    "volta": doc.get("volta", 0),
+                    "tipo": "erro",
+                    "em": _agora(),
+                    "texto": texto,
+                }
+            )
+            doc["erro"] = texto
+            doc["estado"] = "falhou"
+            doc["atualizada_em"] = _agora()
+            await pub(str(finding_id), str(doc["id"]), doc)
+            return
+        vivo = InvestigacaoAoVivo(
+            finding_id,
+            scan_id=scan_id,
+            titulo=titulo,
+            alvo=alvo,
+            dry_run=dry_run,
+            max_voltas=max_voltas,
+            publicar=pub,
+        )
+        await vivo.falhar(erro)
+    except Exception as e:  # noqa: BLE001
+        log.warning(
+            "agent.live_fail_publish_failed", finding_id=str(finding_id), error=str(e)[:200]
+        )
+
+
 class InvestigacaoAoVivo:
     """Uma investigação do agente, publicada passo a passo. Nunca levanta."""
 

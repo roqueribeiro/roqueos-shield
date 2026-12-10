@@ -100,6 +100,8 @@ A tela de **Novo scan** confere o alvo no primeiro passo e explica o bloqueio al
 | A investigação só planeja e nunca executa comandos | `AGENT_LIVE_EXECUTION=false`, o padrão, no laço com coleira | é o pretendido. Ligar deixa um admin executar de verdade os comandos planejados |
 | A investigação mostra comandos e nenhum subagente, mesmo com o container do operador de pé | o motor Hermes está desligado: `HERMES_RUNNER_URL`, `HERMES_RUNNER_TOKEN` ou `LLM_API_BASE` vazio, ou alvo de código | [HERMES, seção 11](HERMES.md#11-quando-quebra) |
 | Uma investigação do Hermes termina `falhou` com "runner parou de responder /eventos" | o container do operador parou ou reiniciou no meio | suba de novo e rode outra vez; mais casos no [HERMES, seção 11](HERMES.md#11-quando-quebra) |
+| A investigação não mostra subagentes | o pedido não mandou delegar; o Hermes resolve achado simples sozinho | mantenha ou escolha "Delegar a subagentes" no campo de instruções antes de começar |
+| A investigação sumiu no meio, sem `concluida` nem `falhou` | o processo da API reiniciou durante a execução (a tarefa em segundo plano mora nele) | comece de novo; a trilha guarda o `investigate.run` |
 
 ## 6. O próprio container
 
