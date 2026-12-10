@@ -6,6 +6,7 @@ Where to start depends on what you want. Every document below has a pair under [
 
 | I want to... | Read |
 | --- | --- |
+| **Know why it exists and what it does** | [the README](../README.md#why-it-exists): the intrusion that started it, the AI that attacks with the Kali tools, the local gate in the editor, local models |
 | **Install it and run a first scan** | [GETTING-STARTED.md](GETTING-STARTED.md): one command, the first-run code, a lab target, the first Web scan |
 | **Run it day to day or in production** | [OPERATIONS.md](OPERATIONS.md): update, backup and restore, production compose, accounts, scope and authorization |
 | **Understand a failure** | [WHEN-IT-BREAKS.md](WHEN-IT-BREAKS.md): symptom, cause, what to do |

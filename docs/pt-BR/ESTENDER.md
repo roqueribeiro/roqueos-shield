@@ -109,7 +109,7 @@ O nome abaixo é `wapiti`, de exemplo. Arquivo `wapiti_adapter.py`, classe `Wapi
 
    **O que o gate cobra:** o `python scripts/check_no_silence.py` lê por AST toda função do adapter (menos `health` e `cleanup`). Ele reprova `except` que termina em vazio (`return []`, `return {}`, `RawResults` vazio, `continue`, `pass`) sem `raise` nem lacuna registrada; `poll` que decide por `task.done()` sem ler `task.result()`; payload de sucesso montado dentro de `except`; e `fetch_results` que monta resultado vazio e nunca levanta. Medido: o `poll` do template de `.claude/skills/cai-add-adapter/SKILL.md`, que decide só por `task.done()`, reprova neste gate com exit 1. O escape é `# silencio-ok: <motivo>` na linha do `except`, para o vazio que é mesmo o resultado certo.
 
-   **E o gate da doc:** a contagem de adapters é a contagem de arquivos `*_adapter.py`. O `check_docs_fresh.py` lê todo "N adapters" escrito em algarismos no `README.md` e no `docs/ARCHITECTURE.md` (a versão em inglês da [ARQUITETURA.md](ARQUITETURA.md)), e um arquivo novo reprova até eles dizerem o número novo. O README escreve a contagem por extenso ("Fifteen adapters"), que o gate não lê: essa você atualiza à mão.
+   **E o gate da doc:** a contagem de adapters é a contagem de arquivos `*_adapter.py`. O `check_docs_fresh.py` lê todo "N adapters" escrito em algarismos no `README.md` e no `docs/ARCHITECTURE.md` (a versão em inglês da [ARQUITETURA.md](ARQUITETURA.md)), e um arquivo novo reprova até eles dizerem o número novo.
 
 3. **Normalize para o `Finding` canônico.** Sem variante, sem campo a mais. `source_tool` é `self.name`; `severity` é a heurística do próprio scanner, nunca ajustada pelo contexto do alvo (isso é da triagem de IA, em `ai_triage.adjusted_severity`). Preencha `source_rule_id`, `vuln_id`, `cwe` e `evidence` quando a ferramenta der, e corte evidência enorme. Quando dois achados da mesma regra são coisas diferentes (segredo rotacionado, dois commits), preencha `dedup_discriminator`, ou o dedup junta os dois num só.
 
@@ -149,7 +149,7 @@ O nome abaixo é `wapiti`, de exemplo. Arquivo `wapiti_adapter.py`, classe `Wapi
 
 9. **Doc e o resto da fiação.** No mesmo commit do código:
 
-   - uma linha na tabela de adapters do `README.md` e do `README.pt-BR.md`, e a contagem nova;
+   - uma linha na tabela de scanners do `docs/ARCHITECTURE.md` e do `docs/pt-BR/ARQUITETURA.md`, e a contagem nova nos dois READMEs (texto e badge);
    - o scanner no `docs/ARCHITECTURE.md` e no par [ARQUITETURA.md](ARQUITETURA.md);
    - a categoria em `_CATEGORY_BY_TOOL` (`ai_bundle.py`); ferramenta ausente ali entra no AI Fix Bundle como `infra`;
    - a opção em `.claude/skills/cai-scan/SKILL.md`;
@@ -182,5 +182,5 @@ A regra que vale para tudo acima: **teste de mutação**. Quebre de propósito o
 - **Ele sempre sai em `scanners_skipped` com "health check falhou"**: o binário não está na imagem, ou falta o serviço ou a credencial. O `/health/full` lista os binários ausentes em `ausentes` quando a ferramenta está em `esperados`.
 - **A API responde 422 em `options`**: o scanner ou o campo não está em `ACEITAS`.
 - **O gate do silêncio reprova uma linha que você acha certa**: decida em qual dos três níveis o caso está. Se o vazio é mesmo o resultado, `# silencio-ok: <motivo>` na linha do `except`; o motivo escrito é o que a revisão lê.
-- **O gate da doc reprova depois do arquivo novo**: a contagem de adapters. Atualize o número no `docs/ARCHITECTURE.md` (e a palavra no `README.md`).
+- **O gate da doc reprova depois do arquivo novo**: a contagem de adapters. Atualize o número no `docs/ARCHITECTURE.md` e nos dois READMEs.
 - **Scan que quebra depois que o scanner entrou**: [QUANDO-QUEBRA.md](QUANDO-QUEBRA.md).
