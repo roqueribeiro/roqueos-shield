@@ -148,6 +148,7 @@ The runner is PID 1 of the container. Hermes starts processes that outlive their
 | --- | --- | --- |
 | Orchestrator | `HERMES_RUNNER_URL` | Internal URL of the runner, e.g. `http://cai-kali-toolbox:8731`. Empty turns the Hermes engine off |
 | Orchestrator | `HERMES_RUNNER_TOKEN` | Sent as `X-Runner-Token`. Empty turns the Hermes engine off |
+| Orchestrator | `HERMES_SUBAGENTES_SIMULTANEOS` | How many subagents run at the same time (default 2). The launch sends it to the runner, which sets `delegation.max_concurrent_children` before starting Hermes, and the objective tells Hermes to delegate in rounds of that size. Match it to the parallel requests the model serves: above that, the extra request waits in the model's queue and, behind Cloudflare, gets a 524 after 100 s |
 | Orchestrator | `HERMES_TETO_MINUTOS` | Wall-clock cap of one Hermes run, in minutes (default 60). At the cap, what was reached becomes a partial report |
 | Orchestrator | `LLM_API_BASE`, `LLM_INVESTIGATION_MODEL`/`LLM_MODEL`, `LLM_API_KEY` | The OpenAI-compatible endpoint, model and key handed to Hermes |
 | Orchestrator | `AGENT_ENABLED` | `false` turns every agent engine off |

@@ -138,6 +138,35 @@ def _laco_de_colheita() -> None:
 INTERVALO_COLHEITA = 5.0
 
 
+def _inteiro_ou_none(valor: object) -> int | None:
+    try:
+        return int(valor) if valor is not None else None  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return None
+
+
+def comando_interno(max_turns: int, max_filhos: int | None) -> str:
+    """O ``sh -c`` que lança o Hermes; com ``max_filhos``, fixa antes quantos subagentes
+    rodam ao mesmo tempo (``delegation.max_concurrent_children``).
+
+    Por que existe: o modelo da casa (DGX Spark, por túnel Cloudflare) atende 2 pedidos
+    por vez e lê ~22 mil tokens em ~20 s. Com 3 subagentes, o terceiro esperava mais de
+    100 s sem byte e o Cloudflare devolvia 524 (0.7.21, Juice Shop do lab). O orchestrator
+    manda o número; se fixar falhar, o Hermes NÃO sobe (``&&``) em vez de rodar com o
+    valor errado.
+    """
+    lancar = (
+        'exec hermes chat -q "$RUNNER_OBJ" --provider custom '
+        '--base-url "$RUNNER_BASE" --model "$RUNNER_MODEL" '
+        '--api-key "$RUNNER_KEY" --format stream-json --yolo '
+        f"--max-turns {int(max_turns)}"
+    )
+    if max_filhos is None:
+        return lancar
+    n = max(1, min(int(max_filhos), 10))
+    return f"hermes config set delegation.max_concurrent_children {n} >/dev/null && {lancar}"
+
+
 class Execucao:
     """Um lançamento do Hermes: o processo, o buffer de linhas cruas e os tails."""
 
@@ -172,19 +201,21 @@ class Execucao:
     # -- lançamento ---------------------------------------------------------------
 
     def lancar(
-        self, *, objetivo: str, base_url: str, model: str, api_key: str, max_turns: int
+        self,
+        *,
+        objetivo: str,
+        base_url: str,
+        model: str,
+        api_key: str,
+        max_turns: int,
+        max_filhos: int | None = None,
     ) -> None:
         env = dict(os.environ)
         env["RUNNER_OBJ"] = objetivo
         env["RUNNER_BASE"] = base_url
         env["RUNNER_MODEL"] = model
         env["RUNNER_KEY"] = api_key
-        interno = (
-            'exec hermes chat -q "$RUNNER_OBJ" --provider custom '
-            '--base-url "$RUNNER_BASE" --model "$RUNNER_MODEL" '
-            '--api-key "$RUNNER_KEY" --format stream-json --yolo '
-            f"--max-turns {int(max_turns)}"
-        )
+        interno = comando_interno(max_turns, max_filhos)
         self.proc = subprocess.Popen(  # noqa: S602 — sh -c de propósito, p/ expandir a chave só dentro
             ["sh", "-c", interno],
             env=env,
@@ -367,6 +398,7 @@ class Handler(BaseHTTPRequestHandler):
                     model=str(corpo.get("model") or ""),
                     api_key=str(corpo.get("api_key") or ""),
                     max_turns=int(corpo.get("max_turns") or 8),
+                    max_filhos=_inteiro_ou_none(corpo.get("max_filhos")),
                 )
             except Exception as e:  # noqa: BLE001
                 self._responder(500, {"erro": f"falha ao lançar: {str(e)[:200]}"})

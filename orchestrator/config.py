@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     # modelo local lento, 30 min não bastavam (0.7.21, Juice Shop do lab: 3 subagentes
     # ainda trabalhando quando o teto derrubou tudo sem veredito).
     HERMES_TETO_MINUTOS: int = 60
+    # Quantos subagentes do Hermes rodam ao mesmo tempo. Casa com quantos pedidos o
+    # modelo atende em paralelo: a DGX Spark atende 2; acima disso o pedido excedente
+    # espera na fila do modelo e, atrás do Cloudflare, cai em 524 depois de 100 s.
+    HERMES_SUBAGENTES_SIMULTANEOS: int = 2
     # Aliases legados (mantidos por compatibilidade, não usados pelo gateway)
     LLM_LOCAL_BASE_URL: str = "http://ollama:11434/v1"
     LLM_LOCAL_MODEL: str = "ollama/qwen2.5:32b-instruct-q4_K_M"

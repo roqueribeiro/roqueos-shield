@@ -131,3 +131,90 @@ def test_relato_parcial_nao_inventa_explorada_no_motor() -> None:
     # Sem "EXPLORADA: sim" no relato, o motor não pode marcar explorada por ter concluído.
     concluida, parcial = agg.doc["estado"] == "concluida", agg.doc["parcial"]
     assert cadeia.get("exploited", concluida and not parcial) is not True
+
+
+# --- subagentes simultâneos = vagas do modelo -----------------------------------
+# Medido em 11/12/2026: a DGX lê ~22 mil tokens em ~20 s e atende 2 pedidos por vez.
+# Três subagentes em paralelo: 20,7 / 55,3 / 85,1 s até o primeiro byte; com o pai ou
+# contexto maior, o último passava de 100 s e o Cloudflare devolvia 524.
+
+
+def test_runner_fixa_subagentes_simultaneos_antes_de_lancar() -> None:
+    from tests.unit.test_hermes_launcher import _carregar_runner
+
+    r = _carregar_runner()
+    cmd = r.comando_interno(8, 2)
+    assert cmd.startswith("hermes config set delegation.max_concurrent_children 2 >/dev/null && ")
+    assert "exec hermes chat" in cmd and "--max-turns 8" in cmd
+    # Sem número, lança como antes; número absurdo vai para a faixa 1..10.
+    assert r.comando_interno(8, None).startswith("exec hermes chat")
+    assert "max_concurrent_children 10 " in r.comando_interno(8, 99)
+    assert "max_concurrent_children 1 " in r.comando_interno(8, 0)
+    assert r._inteiro_ou_none("x") is None
+
+
+async def test_launcher_manda_o_numero_ao_runner(monkeypatch: pytest.MonkeyPatch) -> None:
+    corpos: list[dict[str, Any]] = []
+    import httpx
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/lancar":
+            corpos.append(json.loads(req.content))
+            return httpx.Response(200, json={"ok": True})
+        return httpx.Response(200, json={"linhas": [], "cursor": 0, "terminado": True})
+
+    c = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    try:
+        await hermes_launcher.lancar_hermes_ao_vivo(
+            finding_id="f",
+            alvo="juice-shop",
+            objetivo="o",
+            titulo="t",
+            base_url="http://m/v1",
+            model="m",
+            api_key="k",
+            max_turns=8,
+            asset_type="host",
+            publicar=_nada,
+            cancelado=_nunca,
+            cliente=c,
+            max_filhos=2,
+        )
+    finally:
+        await c.aclose()
+    assert corpos[0]["max_filhos"] == 2
+
+
+async def test_objetivo_pede_no_maximo_os_subagentes_do_modelo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from orchestrator.ai.agentic import cai_expert
+
+    recebido: dict[str, Any] = {}
+
+    async def fake_lancar(**kw: Any) -> dict[str, Any]:
+        recebido.update(kw)
+        return {"estado": "concluida", "passos": [], "veredito": {"texto": "ok"}}
+
+    monkeypatch.setattr(settings, "HERMES_SUBAGENTES_SIMULTANEOS", 2)
+    monkeypatch.setattr(cai_expert.hermes_launcher, "lancar_hermes_ao_vivo", fake_lancar)
+
+    class _F:
+        id = "f"
+        scan_id = None
+        source_tool = "zap"
+        title = "SQLi"
+        severity = "high"
+        payload = {"target": {"value": "juice-shop", "asset_type": "host"}}
+
+    await cai_expert._investigate_com_hermes(_F(), "delegue", False, 8)  # type: ignore[arg-type]
+    assert recebido["max_filhos"] == 2
+    assert "no máximo 2 subagentes" in recebido["objetivo"]
+
+
+async def _nada(agg: Any) -> None:
+    return None
+
+
+async def _nunca(agg: Any) -> bool:
+    return False

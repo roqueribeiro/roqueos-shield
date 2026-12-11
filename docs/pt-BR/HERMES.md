@@ -148,6 +148,7 @@ O runner é o PID 1 do container. O Hermes sobe processos que sobrevivem ao pai 
 | --- | --- | --- |
 | Orchestrator | `HERMES_RUNNER_URL` | URL interna do runner, por exemplo `http://cai-kali-toolbox:8731`. Vazia desliga o motor Hermes |
 | Orchestrator | `HERMES_RUNNER_TOKEN` | Vai como `X-Runner-Token`. Vazio desliga o motor Hermes |
+| Orchestrator | `HERMES_SUBAGENTES_SIMULTANEOS` | Quantos subagentes rodam ao mesmo tempo (padrão 2). O lançamento manda o número ao runner, que fixa `delegation.max_concurrent_children` antes de subir o Hermes, e o objetivo pede ao Hermes que delegue em rodadas desse tamanho. Iguale aos pedidos em paralelo que o modelo atende: acima disso, o pedido excedente espera na fila do modelo e, atrás do Cloudflare, toma 524 depois de 100 s |
 | Orchestrator | `HERMES_TETO_MINUTOS` | Teto de relógio de uma execução do Hermes, em minutos (padrão 60). No teto, o alcançado vira relato parcial |
 | Orchestrator | `LLM_API_BASE`, `LLM_INVESTIGATION_MODEL`/`LLM_MODEL`, `LLM_API_KEY` | O endpoint OpenAI-compatível, o modelo e a chave entregues ao Hermes |
 | Orchestrator | `AGENT_ENABLED` | `false` desliga todos os motores do agente |

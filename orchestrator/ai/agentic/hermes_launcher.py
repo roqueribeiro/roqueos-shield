@@ -133,6 +133,7 @@ async def lancar_hermes_ao_vivo(
     cancelado: Any | None = None,
     cliente: httpx.AsyncClient | None = None,
     resumir: Any | None = None,
+    max_filhos: int | None = None,
 ) -> dict[str, Any]:
     """Lança o Hermes no Kali e publica a árvore de subagentes, passo a passo.
 
@@ -195,6 +196,8 @@ async def lancar_hermes_ao_vivo(
             "api_key": api_key,
             "max_turns": int(max_turns),
         }
+        if max_filhos is not None:
+            corpo["max_filhos"] = int(max_filhos)
         try:
             r = await c.post(_url("/lancar"), headers=_cabecalho(), json=corpo)
             r.raise_for_status()
