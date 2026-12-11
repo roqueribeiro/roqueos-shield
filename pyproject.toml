@@ -38,7 +38,7 @@ dependencies = [
     # posicional: toda requisição estourava TypeError (CI de 04/12/2026, job da tela
     # standalone, que instala sem lock). O lock está na 1.45.2. Revisar quando um
     # dos dois corrigir.
-    "opentelemetry-api<1.46",
+    "opentelemetry-api<1.47",
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.9.0",
     "pydantic-settings>=2.6.0",
@@ -103,7 +103,7 @@ pdf = ["weasyprint>=70.0"]            # PDF rendering (Fase 5); >=70 corrige CVE
 # GHSA-4996-996j-2m9r e fixa openai==1.75, o que prendia o lock em litellm vulnerável.
 tracing = ["arize-phoenix>=20.26.0", "openinference-instrumentation-litellm>=0.1.0"]
 censys = ["censys>=2.2.0"]
-sast = ["semgrep>=1.100.0,<1.188"]    # SAST de código-fonte (adapter semgrep); <1.188: a 1.188.0 removeu --validate
+sast = ["semgrep>=1.100.0,<1.189"]    # SAST de código-fonte (adapter semgrep); <1.188: a 1.188.0 removeu --validate
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
@@ -112,7 +112,7 @@ dev = [
     "mypy==2.4.1",    # pinado: o typecheck é gate e regra nova do mypy não pode quebrar o CI sozinha
     "types-defusedxml>=0.7.0",
     "types-PyYAML>=6.0.0",
-    "semgrep>=1.100.0,<1.188",        # roda o e2e do semgrep_adapter no CI; <1.188: a 1.188.0 removeu --validate
+    "semgrep>=1.100.0,<1.189",        # roda o e2e do semgrep_adapter no CI; <1.188: a 1.188.0 removeu --validate
 ]
 
 [project.urls]
