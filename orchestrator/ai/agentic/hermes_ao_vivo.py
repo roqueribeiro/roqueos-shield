@@ -480,3 +480,91 @@ class AgregadorHermes:
             self.doc["atualizada_em"] = _agora()
         except Exception as e:  # noqa: BLE001
             log.warning("hermes.live_linha_torta", id=self.id, error=str(e)[:200])
+
+    def _subagente_do_log(
+        self, task_index: int | None, delegation_id: str | None
+    ) -> dict[str, Any] | None:
+        passo = self._delegacao_por_id(delegation_id)
+        if passo is None:
+            aberta = self.delegacao_aberta()
+            if aberta is not None and not (delegation_id and aberta.get("delegation_id")):
+                passo = aberta
+        if passo is None:
+            return None
+        return self._subagente_por_indice(passo["subagentes"], task_index)
+
+    def continuar_subagente(
+        self, task_index: int | None, texto: str, *, delegation_id: str | None = None
+    ) -> bool:
+        """Uma linha física sem cabeçalho continua o passo anterior do subagente.
+
+        Devolve ``False`` quando não há a quem anexar (aí a linha é ilegível de fato e o
+        chamador loga). Nunca levanta.
+        """
+        try:
+            alvo = self._subagente_do_log(task_index, delegation_id)
+            if alvo is None:
+                return False
+            passos_sub: list[dict[str, Any]] = alvo["passos"]
+            linha = texto.rstrip("\n")
+            if not passos_sub:
+                passos_sub.append(
+                    {"n": 1, "hora": "", "tipo": "texto", "texto": _limpo(linha, 2000)}
+                )
+            else:
+                ultimo = passos_sub[-1]
+                ultimo["texto"] = _limpo(f"{ultimo.get('texto') or ''}\n{linha}", 2000)
+            self.doc["atualizada_em"] = _agora()
+            return True
+        except Exception as e:  # noqa: BLE001
+            log.warning("hermes.live_continuacao_torta", id=self.id, error=str(e)[:200])
+            return False
+
+    def relato_parcial(self, teto: int = 24_000) -> str:
+        """O que a investigação alcançou até agora, em texto, para fechar no teto.
+
+        O orquestrador (pensamentos e ferramentas) e, por subagente, o objetivo, o
+        resumo quando já houver e os últimos passos. Já redigido (``scrub`` na entrada).
+        """
+        partes: list[str] = []
+        for p in self.passos:
+            tipo = p.get("tipo")
+            if tipo == "pensamento" and p.get("texto"):
+                partes.append(f"[orquestrador] {p['texto']}")
+            elif tipo == "ferramenta":
+                saida = str(p.get("saida") or "")[-1500:]
+                partes.append(f"[ferramenta {p.get('nome')}] {p.get('entrada') or ''}\n{saida}")
+            elif tipo == "delegacao":
+                for sub in p.get("subagentes") or []:
+                    cab = f"### Subagente {sub.get('task_index')}: {sub.get('goal') or ''}"
+                    corpo = [cab]
+                    if sub.get("summary"):
+                        corpo.append(f"Resumo: {sub['summary']}")
+                    for ps in (sub.get("passos") or [])[-12:]:
+                        corpo.append(f"- {ps.get('tipo')}: {ps.get('texto') or ''}")
+                    partes.append("\n".join(corpo))
+        return _inteiro("\n\n".join(partes), teto)
+
+    def fechar_parcial(self, erro: BaseException, *, resumo: str, transcricao: str) -> None:
+        """Fecha com relato PARCIAL: o teto bateu, mas o alcançado vai para o laudo.
+
+        Estado ``concluida`` com ``parcial: true`` e o erro registrado: o laudo e a tela
+        dizem que é parcial, e a cadeia sai do resumo (ou da transcrição, se o modelo
+        não resumiu). Nunca é o silêncio de um veredito vazio.
+        """
+        aviso = (
+            "RELATO PARCIAL: o teto de tempo da investigação bateu antes de o Hermes "
+            "fechar o veredito. O que segue é o que os subagentes já tinham alcançado."
+        )
+        corpo = resumo.strip() or transcricao
+        if resumo.strip():
+            corpo += "\n\n---\nTranscrição alcançada:\n\n" + transcricao
+        texto = scrub(_inteiro(f"{aviso}\n\n{corpo}", TETO_DO_VEREDITO))
+        erro_txt = _limpo(f"{type(erro).__name__}: {erro}", 500)
+        self._novo_passo("erro", texto=erro_txt)
+        veredito = {"texto": texto, "parcial": True, "exit_code": None, "tokens": {}}
+        self._novo_passo("veredito", **veredito)
+        self.doc["veredito"] = veredito
+        self.doc["erro"] = erro_txt
+        self.doc["parcial"] = True
+        self.doc["estado"] = "concluida"

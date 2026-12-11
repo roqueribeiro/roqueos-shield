@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.22] - 2026-12-11
+
+### Fixed
+
+- **O teto de tempo do Hermes não apaga mais o que os subagentes alcançaram.** Na 0.7.21, no Juice Shop do lab, o Hermes delegou a 3 subagentes (SQLi por UNION, pivô e superfície), eles trabalharam 26 minutos com um modelo local lento (524 do Cloudflare, esperas de 160 s) e o teto de 30 min fechou tudo como `falhou` com veredito vazio: o laudo dizia só "TimeoutError". Agora o teto é `HERMES_TETO_MINUTOS` (60 por padrão) e, ao bater, o que o orquestrador e cada subagente alcançaram vira **relato parcial**: o modelo resume no bloco fixo da cadeia (até 4 min), ou a transcrição fica bruta se ele não responder; o documento fecha `concluida` com `parcial: true` e o veredito abre com "RELATO PARCIAL", então o laudo diz o que é. Sem nada alcançado, continua `falhou`. "Explorada" só sai se o relato disser.
+- **O grafo dos subagentes não congela mais.** O subagente escreve texto de várias linhas e o log é por linha física: só a primeira traz `HH:MM:SS tipo |`. As outras caíam em `live_linha_ilegivel` e o documento ficou 28 minutos parado com 3 subagentes trabalhando. Linha sem cabeçalho agora continua o passo anterior do subagente. Testes em `tests/unit/test_hermes_teto_parcial.py`.
+- **Subagentes simultâneos casam com as vagas do modelo.** Medido no servidor2: a DGX Spark lê ~22 mil tokens em ~20 s e atende 2 pedidos por vez; três subagentes em paralelo esperaram 20,7 / 55,3 / 85,1 s pelo primeiro byte, e com o pai ou contexto maior o último passava de 100 s e o Cloudflare devolvia 524 (três vezes na prova, cada uma custando ~100 s mais 120 s de espera do Hermes). `HERMES_SUBAGENTES_SIMULTANEOS` (padrão 2) vai ao runner, que fixa `delegation.max_concurrent_children` antes de subir o Hermes (se não conseguir, o Hermes não sobe), e o objetivo pede para delegar em rodadas desse tamanho.
+
 ## [0.7.21] - 2026-12-10
 
 ### Changed
