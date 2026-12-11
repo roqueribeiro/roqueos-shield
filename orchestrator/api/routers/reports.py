@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from orchestrator.ai.agentic.hermes_ao_vivo import MARCA_PARCIAL
 from orchestrator.api.deps import Principal, RequireScansRead, RequireScansRun, SessionDep
 from orchestrator.persistence.models import (
     ExploitationRow,
@@ -86,6 +87,7 @@ async def _load_exploitations(
                 "impact": r.impact,
                 "attack_chain": list(r.attack_chain or []),
                 "assessment": r.assessment,
+                "partial": (r.assessment or "").startswith(MARCA_PARCIAL),
             }
         )
     return por_key

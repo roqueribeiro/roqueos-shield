@@ -218,3 +218,65 @@ async def _nada(agg: Any) -> None:
 
 async def _nunca(agg: Any) -> bool:
     return False
+
+
+# --- o laudo diz que é parcial, e o resumo cabe inteiro (0.7.23) ------------------
+# Prova da 0.7.22: o resumo com max_tokens=1500 parou em "…respondem com o perfil do",
+# antes do IMPACTO; e o executivo marcava "confirmada" sem dizer que era parcial.
+
+
+async def test_resumo_pede_bloco_curto_e_tem_folga_de_tokens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pedidos: list[dict[str, Any]] = []
+
+    async def complete(messages: Any, **kw: Any) -> str:
+        pedidos.append({"messages": messages, **kw})
+        return "CADEIA DE ATAQUE:\n1. x\nACESSO ALCANÇADO: y\nIMPACTO: z\nEXPLORADA: sim"
+
+    monkeypatch.setattr("orchestrator.ai.gateway.complete", complete)
+    await hermes_launcher._resumo_pelo_gateway("transcricao")
+    assert pedidos[0]["max_tokens"] >= 4000
+    assert "no máximo 8" in pedidos[0]["messages"][1]["content"]
+
+
+def test_laudo_executivo_avisa_relato_parcial(tmp_path: Any) -> None:
+    import uuid
+    from pathlib import Path
+
+    from orchestrator.ai.agentic.hermes_ao_vivo import MARCA_PARCIAL
+    from orchestrator.domain.schemas import AssetType, Finding, Severity, Target
+    from orchestrator.jobs.pipelines import ScanResult
+    from orchestrator.reporting.renderer import render_executive
+
+    r = ScanResult(
+        scan_id=uuid.uuid4(), target=Target(asset_type=AssetType.URL, value="http://juice-shop")
+    )
+    f = Finding(
+        scan_id=r.scan_id,
+        target=Target(asset_type=AssetType.URL, value="http://juice-shop/rest/products/search"),
+        source_tool="zap",
+        source_rule_id="40018",
+        title="SQL Injection",
+        description="d",
+        severity=Severity.HIGH,
+    )
+    r.findings.append(f)
+    exp = {
+        "engine": "hermes",
+        "dry_run": False,
+        "confirmed": True,
+        "exploited": True,
+        "access_gained": "conta admin",
+        "impact": "tomada de conta",
+        "attack_chain": ["bypass de login"],
+        "assessment": f"{MARCA_PARCIAL}: o teto bateu",
+        "partial": True,
+    }
+    saida = Path(str(tmp_path)) / "exec.html"
+    render_executive(r, saida, exploitations={f.deduped_key: [exp]})
+    html = saida.read_text(encoding="utf-8")
+    assert "relato parcial" in html
+    exp["partial"] = False
+    render_executive(r, saida, exploitations={f.deduped_key: [exp]})
+    assert "relato parcial" not in saida.read_text(encoding="utf-8")

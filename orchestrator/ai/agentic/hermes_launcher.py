@@ -272,7 +272,8 @@ async def _resumo_pelo_gateway(transcricao: str) -> str:
             {
                 "role": "user",
                 "content": (
-                    transcricao + "\n\nResponda exatamente neste formato:\n"
+                    transcricao + "\n\nResponda exatamente neste formato, com no máximo 8 "
+                    "etapas de uma linha cada, e não pare antes do EXPLORADA:\n"
                     "CADEIA DE ATAQUE:\n1. <etapa provada>\n2. <etapa seguinte>\n"
                     "ACESSO ALCANÇADO: <contas, dados e sistemas alcançados, ou nenhum>\n"
                     "IMPACTO: <o que um atacante faz com isso, para um banco>\n"
@@ -280,7 +281,9 @@ async def _resumo_pelo_gateway(transcricao: str) -> str:
                 ),
             },
         ],
-        max_tokens=1500,
+        # 1500 cortou o resumo no ACESSO e o IMPACTO nunca chegou ao laudo (0.7.22,
+        # Juice Shop do lab). O prompt também limita as etapas para o bloco caber.
+        max_tokens=4000,
         purpose="investigation",
     )
 

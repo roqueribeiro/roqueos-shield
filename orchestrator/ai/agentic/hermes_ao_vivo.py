@@ -65,6 +65,9 @@ TETO_DE_TEXTO = 8_000
 # começava em "…g\",\"createdAt\"" e as etapas 1 a 4 sumiam). O teto agora é largo,
 # e quando estoura guarda o COMEÇO e o fim, nunca só o fim.
 TETO_DO_VEREDITO = 60_000
+# Abre o veredito de um relato parcial (teto de tempo). O laudo lê este começo para
+# avisar que a cadeia é parcial: o executivo saía "confirmada" sem dizer isso (0.7.22).
+MARCA_PARCIAL = "RELATO PARCIAL"
 
 
 def _agora() -> str:
@@ -553,7 +556,7 @@ class AgregadorHermes:
         não resumiu). Nunca é o silêncio de um veredito vazio.
         """
         aviso = (
-            "RELATO PARCIAL: o teto de tempo da investigação bateu antes de o Hermes "
+            f"{MARCA_PARCIAL}: o teto de tempo da investigação bateu antes de o Hermes "
             "fechar o veredito. O que segue é o que os subagentes já tinham alcançado."
         )
         corpo = resumo.strip() or transcricao
