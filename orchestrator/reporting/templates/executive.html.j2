@@ -212,7 +212,9 @@ mediu até onde se chega a partir dela.</p>
     <strong>{{ e.title }}</strong> &middot; <code>{{ e.target }}</code>
     {% if e.exploited %}<span class="pill">explorada</span>{% elif e.confirmed %}<span class="pill">confirmada</span>{% endif %}
     {% if e.dry_run %}<span class="pill">planejada (dry-run)</span>{% endif %}
+    {% if e.partial %}<span class="pill">relato parcial</span>{% endif %}
   </div>
+  {% if e.partial %}<div class="exploit-field"><em>O tempo da investigação acabou antes de o agente fechar o veredito: o que segue é o que já tinha sido alcançado até ali.</em></div>{% endif %}
   {% if e.access_gained %}<div class="exploit-field"><strong>Acesso alcançado:</strong> {{ e.access_gained }}</div>{% endif %}
   {% if e.impact %}<div class="exploit-field"><strong>Impacto:</strong> {{ e.impact }}</div>{% endif %}
   {% if e.attack_chain %}

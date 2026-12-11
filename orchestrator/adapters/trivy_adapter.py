@@ -101,8 +101,18 @@ class TrivyAdapter:
         self._outputs[native_id] = out_path
 
         async def _wait() -> int:
-            await proc.communicate()
-            return proc.returncode or 0
+            _, erro = await proc.communicate()
+            rc = proc.returncode or 0
+            if rc != 0:
+                # Sem isto o motivo some: o `--quiet` cala o stdout e o status FAILED
+                # chega ao pipeline sem dizer se foi a base que não baixou, o alvo ou o
+                # binário. O fim do stderr é o que diagnostica.
+                log.warning(
+                    "trivy.falhou",
+                    rc=rc,
+                    stderr=(erro or b"").decode("utf-8", errors="replace")[-2000:],
+                )
+            return rc
 
         self._tasks[native_id] = asyncio.create_task(_wait())
         return ScanHandle(

@@ -675,6 +675,30 @@ async def test_trivy_sem_secao_de_resultado_nao_e_imagem_limpa(tmp_path: Path) -
 
 
 @pytest.mark.asyncio
+async def test_trivy_que_falha_deixa_o_motivo_no_log(tmp_path: Path) -> None:
+    """O `--quiet` cala o stdout: sem o stderr no log, FAILED não diz por quê.
+
+    A régua do CI caiu com "trivy terminou com status failed" e nada mais: não dava
+    para saber se foi a base que não baixou, o alvo ou o binário.
+    """
+    from structlog.testing import capture_logs
+
+    from orchestrator.adapters.trivy_adapter import TrivyAdapter
+
+    falso = tmp_path / "trivy"
+    falso.write_text("#!/bin/sh\necho 'FATAL failed to download vulnerability DB' >&2\nexit 1\n")
+    falso.chmod(0o755)
+    ad = TrivyAdapter(trivy_bin=str(falso))
+    with capture_logs() as logs:
+        h = await ad.start_scan(Target(asset_type=AssetType.REPO, value=str(tmp_path)), {})
+        await ad._tasks[h.native_id]
+    assert await ad.poll(h) == ScanStatus.FAILED
+    falhas = [e for e in logs if e.get("event") == "trivy.falhou"]
+    assert falhas and falhas[0]["rc"] == 1
+    assert "failed to download vulnerability DB" in falhas[0]["stderr"]
+
+
+@pytest.mark.asyncio
 async def test_zap_sem_conseguir_contar_urls_declara_a_duvida() -> None:
     """`_contar_urls` devolvendo -1 desligava a guarda inteira em silêncio."""
     from orchestrator.adapters.zap_adapter import ZAPAdapter
