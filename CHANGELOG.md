@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **O relato parcial chega inteiro ao laudo, e o executivo diz que é parcial.** Na prova da 0.7.22 (Juice Shop do lab, 2 subagentes, 60 min), a cadeia saiu nos dois laudos com 8 etapas, do erro do SQLite ao bypass de login como admin, mas o resumo do relato parcial parou em "…respondem com o perfil do": `max_tokens=1500` cortou antes do `IMPACTO`, e o impacto do Hermes não chegou ao laudo. O resumo agora tem 4.000 tokens e pede no máximo 8 etapas de uma linha. O laudo executivo marcava a brecha "confirmada" sem dizer que o relato era parcial; agora mostra "relato parcial" e uma linha explicando que o tempo acabou antes do veredito.
+- **O trivy que falha diz por quê.** O adapter roda com `--quiet` e descartava o stderr: a régua do CI caiu duas vezes com "trivy terminou com status failed" e mais nada. Agora o fim do stderr vai ao log (`trivy.falhou`, com o código de saída). Teste em `tests/unit/test_silencio_adapters.py`.
 
 ## [0.7.22] - 2026-12-11
 
