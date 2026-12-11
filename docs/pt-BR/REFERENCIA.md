@@ -295,6 +295,7 @@ Os campos de IA e de escopo também podem ser definidos na tela (tabela `app_set
 | `AGENT_LIVE_EXECUTION` | `false` | Permite `dry_run=false`. Desligado, o agente só planeja e mostra os comandos |
 | `HERMES_RUNNER_URL` | _(vazio)_ | O runner fino dentro do kali-toolbox que lança o Hermes e devolve os subagentes em stream. Vazio desliga o motor Hermes. URL interna, ex.: `http://cai-kali-toolbox:8731`. O Hermes também exige `LLM_API_BASE` |
 | `HERMES_RUNNER_TOKEN` | _(vazio)_ | Vai como `X-Runner-Token`; o mesmo valor vai no ambiente do kali-toolbox, onde também decide se o runner sobe. Nenhuma credencial do Redis ou do banco vai ao container do operador; a chave do modelo vai, no ambiente do processo do Hermes a cada execução ([HERMES](HERMES.md#8-limites-conhecidos)) |
+| `HERMES_TETO_MINUTOS` | `60` | Teto de relógio de uma investigação do Hermes, em minutos. No teto, o que o orquestrador e os subagentes alcançaram vira relato parcial (`parcial: true`, veredito abrindo com "RELATO PARCIAL") em vez de uma falha vazia |
 
 ### Escopo e conformidade
 

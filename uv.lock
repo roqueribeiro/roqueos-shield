@@ -800,7 +800,7 @@ wheels = [
 
 [[package]]
 name = "cai-orchestrator"
-version = "0.7.21"
+version = "0.7.22"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },

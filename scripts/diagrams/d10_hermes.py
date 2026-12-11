@@ -42,7 +42,7 @@ def _ler(caminho: str, padrao: str) -> str:
 
 def numeros() -> dict[str, str]:
     """Os números que o diagrama mostra, cada um lido do arquivo que manda nele."""
-    teto = _ler("orchestrator/ai/agentic/hermes_launcher.py", r"^TETO_SEGUNDOS = (\d+) \* 60")
+    teto = _ler("orchestrator/config.py", r"^    HERMES_TETO_MINUTOS: int = (\d+)")
     ttl = _ler("orchestrator/ai/agente_ao_vivo.py", r"^TTL_SEGUNDOS = (\d+) \* 3600")
     return {
         "filhos": _ler(

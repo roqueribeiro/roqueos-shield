@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     # autentica o launcher no runner; sem ele, o runner recusa /lancar e /parar.
     HERMES_RUNNER_URL: str = ""
     HERMES_RUNNER_TOKEN: str = ""
+    # Teto de parede de uma investigação do Hermes, em minutos. Com delegação e um
+    # modelo local lento, 30 min não bastavam (0.7.21, Juice Shop do lab: 3 subagentes
+    # ainda trabalhando quando o teto derrubou tudo sem veredito).
+    HERMES_TETO_MINUTOS: int = 60
     # Aliases legados (mantidos por compatibilidade, não usados pelo gateway)
     LLM_LOCAL_BASE_URL: str = "http://ollama:11434/v1"
     LLM_LOCAL_MODEL: str = "ollama/qwen2.5:32b-instruct-q4_K_M"
