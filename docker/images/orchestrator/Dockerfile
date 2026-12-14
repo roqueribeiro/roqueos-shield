@@ -18,7 +18,7 @@
 # é compilado aqui do MESMO tag oficial, só com essas duas dependências subidas e o
 # Go atual. Cross-compile no BUILDPLATFORM (sem emulação). Quando sair um nuclei com
 # as versões corrigidas, voltar ao download do binário oficial e apagar este estágio.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS nuclei-build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS nuclei-build
 ARG TARGETARCH
 ARG NUCLEI_VERSION=3.11.1
 # Tag do git pode ser movida; o commit não. O build morre se a tag deixar de apontar
