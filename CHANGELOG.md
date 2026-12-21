@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A fotografia do código enviado não escapa para outro repositório.** `fotografar_em_git` rodava `git init/add/commit` herdando o ambiente do processo; dentro de um hook do git (o pre-push do `roqueos-gate`), `GIT_DIR` e `GIT_INDEX_FILE` apontavam o repositório de quem dava push, e os testes fizeram cinco commits "codigo enviado" na branch dele, um apagando a árvore inteira (21/12/2026). O git agora roda sem as variáveis locais de repositório (`git rev-parse --local-env-vars`). Teste em `tests/unit/test_codigo_enviado.py`.
+
+### Added
+
+- **Esteira Jenkins.** `Jenkinsfile` (só chama a biblioteca da família) e `scripts/gate.sh`, com os jobs do `ci.yml` que cabem num agente Linux sem Docker: lockfile, ruff, docs, diagramas, silêncio, mypy, pytest com o piso e a tela standalone.
+
 ## [0.7.23] - 2026-12-11
 
 ### Fixed

@@ -177,6 +177,45 @@ def test_extrair_e_fotografar_fazem_um_commit(tmp_path: Path) -> None:
     assert listados.stdout.split() == ["src/app.py"]
 
 
+def test_fotografar_ignora_o_repositorio_do_hook(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dentro de um hook do git (pre-push), GIT_DIR e GIT_INDEX_FILE apontam o repositório de
+    quem dá push. A fotografia tem de ir para a raiz extraída, sem tocar nele."""
+    de_fora = tmp_path / "de-fora"
+    de_fora.mkdir()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    subprocess.run([*git, "init", "-q", str(de_fora)], check=True)
+    (de_fora / "LEIAME").write_text("meu\n")
+    subprocess.run([*git, "-C", str(de_fora), "add", "-A"], check=True)
+    subprocess.run([*git, "-C", str(de_fora), "commit", "-q", "-m", "meu"], check=True)
+    antes = subprocess.run(
+        ["git", "-C", str(de_fora), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+    arq = tmp_path / "e.tar.gz"
+    arq.write_bytes(_tar([("src/app.py", b"print(1)\n")]))
+    raiz = tmp_path / "repo"
+    codigo.extrair(arq, raiz, max_arquivos=10, max_bytes=_MB)
+    monkeypatch.setenv("GIT_DIR", str(de_fora / ".git"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(de_fora / ".git" / "index"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(de_fora))
+    codigo.fotografar_em_git(raiz)
+    monkeypatch.delenv("GIT_DIR")
+    monkeypatch.delenv("GIT_INDEX_FILE")
+    monkeypatch.delenv("GIT_WORK_TREE")
+
+    depois = subprocess.run(
+        ["git", "-C", str(de_fora), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert depois == antes
+    assert (raiz / ".git").is_dir()
+    listados = subprocess.run(
+        ["git", "-C", str(raiz), "ls-files"], capture_output=True, text=True, check=True
+    )
+    assert listados.stdout.split() == ["src/app.py"]
+
+
 def test_fotografar_recusa_envio_com_pasta_git(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     with pytest.raises(CodigoRecusado, match=".git"):
