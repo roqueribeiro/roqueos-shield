@@ -381,7 +381,7 @@ São **15** adapters em `orchestrator/adapters/`. Um scan comum (`POST /scans`, 
 | `github_exposure` | exposure | n/a | precisa de `GITHUB_TOKEN` e de dorks |
 | `dnstwist` | exposure | n/a | sim |
 | `shodan` | exposure | n/a | precisa de `SHODAN_API_KEY` |
-| `subdomain_takeover` | exposure | n/a | precisa de `subfinder` e `httpx`, que não estão na imagem |
+| `subdomain_takeover` | exposure | n/a | sim, `subfinder` e `httpx` vão na imagem desde a 0.7.24 |
 | `censys` | nenhum | n/a | só o adapter |
 | `kube_bench` | nenhum | n/a | só o adapter |
 
@@ -434,7 +434,7 @@ Texto de consulta não pode ter caractere de controle nem começar com `-`. Opç
 
 O `web` é ZAP passivo. O `full` acrescenta o ZAP ativo (payloads de injeção de verdade, mais lento e mais intrusivo), ainda sob `LAB_ONLY`, allowlist e `authorization_ref`. O `active` liga o active scan, com os scanners da coluna default.
 
-O `exposure` não usa o pipeline de scan: entrega o alvo ao pipeline OSINT (`orchestrator/jobs/exposure.py`) e grava o resultado no mesmo scan, então tela, cobertura e relatório funcionam como em qualquer scan. Aceita alvo `url`, `domain` e `host` (422 para os outros) e toma o domínio do alvo (o host de uma URL) como domínio da empresa: o `github_exposure` roda a dork `"<domínio>"` (precisa de `GITHUB_TOKEN`), `gitleaks` e `trufflehog` varrem os 5 primeiros repositórios achados, o `dnstwist` procura typosquatting do domínio, o `shodan` busca `org:"<rótulo do alvo ou domínio>"` (precisa de `SHODAN_API_KEY`) e o `subdomain_takeover` enumera o domínio (precisa de `subfinder` e `httpx`). Cada vetor que não roda vai para `scanners_skipped` com o motivo. `scanners` não se aplica a este perfil (422). Para vários domínios, orgs do GitHub ou dorks próprias, use o `POST /exposure/scan` ou o `cai exposure`.
+O `exposure` não usa o pipeline de scan: entrega o alvo ao pipeline OSINT (`orchestrator/jobs/exposure.py`) e grava o resultado no mesmo scan, então tela, cobertura e relatório funcionam como em qualquer scan. Aceita alvo `url`, `domain` e `host` (422 para os outros) e toma o domínio do alvo (o host de uma URL) como domínio da empresa: o `github_exposure` roda a dork `"<domínio>"` (precisa de `GITHUB_TOKEN`), `gitleaks` e `trufflehog` varrem os 5 primeiros repositórios achados, o `dnstwist` procura typosquatting do domínio, o `shodan` busca `org:"<rótulo do alvo ou domínio>"` (precisa de `SHODAN_API_KEY`) e o `subdomain_takeover` enumera o domínio com `subfinder`, `httpx` e `nuclei`, que vão na imagem. Cada vetor que não roda vai para `scanners_skipped` com o motivo. `scanners` não se aplica a este perfil (422). Para vários domínios, orgs do GitHub ou dorks próprias, use o `POST /exposure/scan` ou o `cai exposure`.
 
 A lista de scanners usada de fato fica gravada em `requested_scanners` e aparece como `scanners_requested`.
 

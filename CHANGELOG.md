@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.24] - 2026-12-21
+
+### Fixed
+
+- **O perfil Exposição (OSINT) volta a rodar.** No RoqueOS, um scan de Exposição em `orgavisto.com.br` fechou em **Falhou** em 5 s com os quatro vetores pulados. Dois eram defeito da imagem: o `dnstwist` saía com código 2 (`missing ssdeep library`) porque a imagem não levava o `ppdeep`, e o `subdomain_takeover` não achava `subfinder` nem `httpx`, que só existiam no kali-toolbox. A imagem agora leva o `ppdeep` (pin) e os dois binários da ProjectDiscovery com checksum conferido, em `/opt/projectdiscovery/bin` na frente do PATH: o pacote Python `httpx` instala um script `/usr/local/bin/httpx` homônimo que o sombrearia. O build reprova se qualquer um deles não executar. Os outros dois (`github_exposure`, `shodan`) são as chaves `GITHUB_TOKEN` e `SHODAN_API_KEY`, configuração e não defeito.
+- **O dnstwist que falha diz por quê.** O adapter lia o stderr e o descartava; a tela mostrava só "terminou com status failed". Agora o fim do stderr vai no motivo do vetor pulado. A flag depreciada `--ssdeep` virou `--lsh ssdeep`, e o próprio domínio do alvo (`*original`) deixou de virar achado "Typosquat detectado". Testes em `tests/unit/test_dnstwist_adapter.py`, com mutação nas três pontas.
+
 ## [0.7.23] - 2026-12-11
 
 ### Fixed

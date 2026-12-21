@@ -381,7 +381,7 @@ There are **15** adapters in `orchestrator/adapters/`. A regular scan (`POST /sc
 | `github_exposure` | exposure | n/a | needs `GITHUB_TOKEN` and dorks |
 | `dnstwist` | exposure | n/a | yes |
 | `shodan` | exposure | n/a | needs `SHODAN_API_KEY` |
-| `subdomain_takeover` | exposure | n/a | needs `subfinder` and `httpx`, not in the image |
+| `subdomain_takeover` | exposure | n/a | yes, `subfinder` and `httpx` ship in the image since 0.7.24 |
 | `censys` | none | n/a | adapter only |
 | `kube_bench` | none | n/a | adapter only |
 
@@ -434,7 +434,7 @@ Query text cannot contain control characters nor start with `-`. Options for `ce
 
 `web` is passive ZAP. `full` adds ZAP active (real injection payloads, slower and more intrusive), still under `LAB_ONLY`, the allowlist and `authorization_ref`. `active` turns on the active scan, with the scanners of the default column.
 
-`exposure` does not use the scan pipeline: it hands the target to the OSINT pipeline (`orchestrator/jobs/exposure.py`) and records the result in the same scan, so the screen, coverage and report work as for any scan. It accepts `url`, `domain` and `host` targets (422 for the others) and takes the domain of the target (the host of a URL) as the company domain: `github_exposure` runs the dork `"<domain>"` (needs `GITHUB_TOKEN`), `gitleaks` and `trufflehog` scan the top 5 repositories found, `dnstwist` looks for typosquatting of the domain, `shodan` searches `org:"<target label or domain>"` (needs `SHODAN_API_KEY`) and `subdomain_takeover` enumerates the domain (needs `subfinder` and `httpx`). Each vector that cannot run goes to `scanners_skipped` with the reason. `scanners` does not apply to this profile (422). For several domains, GitHub orgs or custom dorks, use `POST /exposure/scan` or `cai exposure`.
+`exposure` does not use the scan pipeline: it hands the target to the OSINT pipeline (`orchestrator/jobs/exposure.py`) and records the result in the same scan, so the screen, coverage and report work as for any scan. It accepts `url`, `domain` and `host` targets (422 for the others) and takes the domain of the target (the host of a URL) as the company domain: `github_exposure` runs the dork `"<domain>"` (needs `GITHUB_TOKEN`), `gitleaks` and `trufflehog` scan the top 5 repositories found, `dnstwist` looks for typosquatting of the domain, `shodan` searches `org:"<target label or domain>"` (needs `SHODAN_API_KEY`) and `subdomain_takeover` enumerates the domain with `subfinder`, `httpx` and `nuclei`, which ship in the image. Each vector that cannot run goes to `scanners_skipped` with the reason. `scanners` does not apply to this profile (422). For several domains, GitHub orgs or custom dorks, use `POST /exposure/scan` or `cai exposure`.
 
 The scanner list actually used is saved in `requested_scanners` and shown as `scanners_requested`.
 

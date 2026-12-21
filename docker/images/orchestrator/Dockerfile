@@ -69,6 +69,28 @@ RUN set -eux; \
     # adapter vira scanners_skipped sem ninguem entender por que. Conferir aqui.
     for b in nuclei gitleaks trufflehog trivy; do "$b" --version >/dev/null 2>&1 || "$b" -version >/dev/null 2>&1 || { echo "$b nao executa em $ARCH" >&2; exit 1; }; done
 
+# subfinder + httpx (ProjectDiscovery), para o subdomain_takeover do perfil Exposicao.
+# Ate a 0.7.23 so existiam no kali-toolbox, e todo OSINT pulava o vetor com
+# "subfinder/httpx/nuclei ausentes". Vao para /opt/projectdiscovery/bin, e nao para
+# /usr/local/bin, porque o pacote Python `httpx` (dependencia do app) instala um script
+# /usr/local/bin/httpx que sobrescreveria este; o PATH da imagem final poe este
+# diretorio na frente. Checksum conferido contra o arquivo da propria release.
+ARG SUBFINDER_VERSION=2.17.0
+ARG HTTPX_VERSION=1.12.0
+RUN set -eux; \
+    ARCH="${TARGETARCH:-amd64}"; \
+    mkdir -p /opt/projectdiscovery/bin; cd /tmp; \
+    for pd in "subfinder:${SUBFINDER_VERSION}" "httpx:${HTTPX_VERSION}"; do \
+      n="${pd%%:*}"; v="${pd##*:}"; z="${n}_${v}_linux_${ARCH}.zip"; \
+      base="https://github.com/projectdiscovery/$n/releases/download/v$v"; \
+      curl -fsSL -o "$z" "$base/$z"; \
+      curl -fsSL -o sums.txt "$base/${n}_${v}_checksums.txt"; \
+      grep " $z\$" sums.txt | sha256sum -c -; \
+      unzip -o "$z" "$n" -d /opt/projectdiscovery/bin; rm -f "$z" sums.txt; \
+      chmod +x "/opt/projectdiscovery/bin/$n"; \
+      "/opt/projectdiscovery/bin/$n" -version >/dev/null 2>&1 || { echo "$n nao executa em $ARCH" >&2; exit 1; }; \
+    done
+
 # ---- ruleset do Semgrep, embarcado e validado no build ----------------------
 # O mesmo script do job regua-deteccao do CI (scripts/semgrep_ruleset.sh): o pin, as
 # linguagens, a poda do que não é segurança e o --validate de cada diretório moram lá,
@@ -151,6 +173,8 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 # container), então sem ele o health() falhava e o scan era pulado EM SILÊNCIO — um
 # scan de IMAGE não rodava nada e o relatório continuava listando "trivy".
 COPY --from=tools /usr/local/bin/nuclei /usr/local/bin/gitleaks /usr/local/bin/trufflehog /usr/local/bin/trivy /usr/local/bin/
+COPY --from=tools /opt/projectdiscovery/bin /opt/projectdiscovery/bin
+ENV PATH="/opt/projectdiscovery/bin:${PATH}"
 
 # Ruleset do Semgrep offline (~24MB). Sem ele o SAST -- o UNICO scanner que le o
 # codigo -- depende do registry, e some justamente na rede restrita que e o
@@ -185,7 +209,7 @@ COPY pyproject.toml uv.lock /app/
 RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
     && uv pip install --system --no-cache-dir -r /tmp/requirements.txt \
     && uv pip install --system --no-cache-dir -c /tmp/requirements.txt \
-        dnstwist==20250130 semgrep==1.182.1 \
+        dnstwist==20250130 ppdeep==20260221 semgrep==1.182.1 \
     # O semgrep fixa mcp==1.29.0 em todas as versões até a 1.186.0 (18/11/2026), e a
     # 1.29.0 tem a CVE-2026-115563 (o cliente OAuth do SDK podia mandar credencial para
     # outro servidor), corrigida na 1.30.0. O semgrep só usa o mcp no subcomando
@@ -234,6 +258,17 @@ RUN set -eux; \
     # Instalado nao e o mesmo que executa: 3.0.34 tambem "instalava".
     checkov --version; \
     python -c "import litellm; print('litellm intacto')"
+
+# Os vetores do perfil Exposicao (OSINT) conferidos no build. Ate a 0.7.23 a imagem
+# passava aqui e todo scan de Exposicao falhava em 5 s: o dnstwist sem o ppdeep sai
+# com codigo 2 na primeira flag de hash, e o httpx que o PATH achava seria o script
+# do pacote Python, nao o da ProjectDiscovery.
+RUN set -eux; \
+    python -c "import ppdeep, dns.resolver"; \
+    dnstwist --help >/dev/null; \
+    test "$(command -v httpx)" = /opt/projectdiscovery/bin/httpx; \
+    test "$(command -v subfinder)" = /opt/projectdiscovery/bin/subfinder; \
+    for b in subfinder httpx nuclei; do "$b" -version >/dev/null 2>&1; done
 
 COPY orchestrator /app/orchestrator
 COPY alembic.ini /app/
