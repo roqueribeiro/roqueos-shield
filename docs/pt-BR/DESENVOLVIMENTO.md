@@ -281,6 +281,8 @@ Num Mac com Colima (`vmType: vz`, `rosetta: true`), rode como `BUILDER=colima sc
 
 O job web também roda `web/scripts/idade-do-lock.mjs`, que reprova quando alguma versão do `yarn.lock` tem menos de 14 dias.
 
+A esteira Jenkins da família também roda em todo pull request e na `main`: o `Jenkinsfile` só chama a biblioteca compartilhada, e o gate mora em `scripts/gate.sh`. Ele roda os jobs acima que cabem num agente Linux sem Docker nem serviços, com uv no lugar do pip: lockfile, ruff, docs, diagramas, silêncio, mypy, pytest com o piso de cobertura e o job web. Mudou o `ci.yml`, muda o script.
+
 ## 9. Backup e atualização da stack de desenvolvimento
 
 ```bash

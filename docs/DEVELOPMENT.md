@@ -281,6 +281,8 @@ On a Mac with Colima (`vmType: vz`, `rosetta: true`), run it as `BUILDER=colima 
 
 The web job also runs `web/scripts/idade-do-lock.mjs`, which fails when any version in `yarn.lock` is less than 14 days old.
 
+The family's Jenkins pipeline also runs on every pull request and on `main`: the `Jenkinsfile` only calls the shared library, and the gate lives in `scripts/gate.sh`. It runs the jobs above that fit a Linux agent without Docker or services, with uv instead of pip: lockfile, ruff, docs, diagrams, silence, mypy, pytest with the coverage floor, and the web job. Change `ci.yml`, change the script.
+
 ## 9. Backup and update of the development stack
 
 ```bash
