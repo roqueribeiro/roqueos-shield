@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.26] - 2026-12-22
+
 ### Fixed
 
 - **No perfil Exposição, `gitleaks` e `trufflehog` não somem mais do relatório.** Sem o `GITHUB_TOKEN`, os dois eram pedidos e não apareciam nem como rodados nem como pulados. Agora saem como pulados, com o motivo. Se a busca no GitHub roda e não acha repositório, um achado INFO diz que não havia o que varrer, e a cobertura segue completa. Falha em parte dos repositórios aparece só como pulado, com quantos foram varridos.
