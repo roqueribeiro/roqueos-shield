@@ -28,6 +28,45 @@ from orchestrator.domain.schemas import (
 log = structlog.get_logger(__name__)
 
 
+_SERVFAIL = "!ServFail"
+_REGISTROS = ("dns_ns", "dns_a", "dns_aaaa", "dns_mx")
+
+
+def _respostas(item: dict[str, Any], registro: str) -> list[str]:
+    """Os valores que o DNS respondeu de verdade, sem o marcador de falha."""
+    return [v for v in (item.get(registro) or []) if v != _SERVFAIL]
+
+
+def _so_servfail(item: dict[str, Any]) -> bool:
+    """O DNS falhou para esta permutação e nenhum registro respondeu."""
+    falhou = any(_SERVFAIL in (item.get(r) or []) for r in _REGISTROS)
+    return falhou and not any(_respostas(item, r) for r in _REGISTROS)
+
+
+def _lacunas(items: list[dict[str, Any]]) -> list[str]:
+    """O que o DNS não deixou verificar.
+
+    O dnstwist dispara milhares de consultas; um resolvedor que satura responde SERVFAIL
+    ou não responde, e a permutação some da saída. O próprio alvo serve de sonda: se nem
+    ele resolveu, o zero não quer dizer nada.
+    """
+    lacunas: list[str] = []
+    original = [i for i in items if i.get("fuzzer") == "*original"]
+    if not any(_respostas(i, r) for i in original for r in _REGISTROS):
+        lacunas.append(
+            "o dnstwist não resolveu nem o próprio domínio do alvo: o DNS falhou ou "
+            "saturou durante a execução. Zero domínios parecidos NÃO significa ausência "
+            "de typosquatting."
+        )
+    sem_resposta = [i for i in items if i.get("fuzzer") != "*original" and _so_servfail(i)]
+    if sem_resposta:
+        lacunas.append(
+            f"o DNS devolveu SERVFAIL para {len(sem_resposta)} permutação(ões): elas não "
+            "foram verificadas."
+        )
+    return lacunas
+
+
 class DnstwistAdapter:
     name = "dnstwist"
 
@@ -134,7 +173,7 @@ class DnstwistAdapter:
             raise ScanIntegrityError(
                 f"saída do dnstwist não é JSON válido ({e}): resultado não confiável."
             ) from e
-        return RawResults(adapter=self.name, payload=items)
+        return RawResults(adapter=self.name, payload=items, coverage_gaps=_lacunas(items))
 
     async def normalize(self, raw: RawResults) -> list[Finding]:
         findings: list[Finding] = []
@@ -147,9 +186,14 @@ class DnstwistAdapter:
             # "Typosquat detectado: <o seu domínio>".
             if fuzzer == "*original":
                 continue
-            dns_a = item.get("dns_a") or []
-            dns_mx = item.get("dns_mx") or []
-            ssdeep = item.get("ssdeep_score")
+            # `!ServFail` é o DNS que não respondeu, não um domínio registrado. O
+            # dnstwist conta como registrado, e viraria um typosquat que não existe; a
+            # permutação sem resposta já entrou na lacuna do fetch_results.
+            if _so_servfail(item):
+                continue
+            dns_a = _respostas(item, "dns_a")
+            dns_mx = _respostas(item, "dns_mx")
+            ssdeep = item.get("ssdeep")
 
             # heurística de severity: se tem MX + DNS + ssdeep alto = high (phishing ativo provável)
             sev = Severity.LOW
@@ -168,7 +212,7 @@ class DnstwistAdapter:
                     title=f"Typosquat detectado: {permutation} ({fuzzer})",
                     description=(
                         f"Domínio {permutation} registrado, similar ao alvo. "
-                        f"DNS A: {dns_a}, MX: {dns_mx}, ssdeep_score: {ssdeep}"
+                        f"DNS A: {dns_a}, MX: {dns_mx}, ssdeep: {ssdeep}"
                     ),
                     severity=sev,
                     confidence=Confidence.FIRM,

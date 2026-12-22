@@ -9,6 +9,7 @@ próprio domínio do alvo não vira "typosquat".
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,7 @@ from orchestrator.domain.schemas import (
     RawResults,
     ScanHandle,
     ScanStatus,
+    Severity,
     Target,
 )
 
@@ -95,10 +97,67 @@ async def test_dnstwist_o_proprio_dominio_nao_vira_typosquat() -> None:
     assert [f.target.value for f in achados] == ["exemp1o.com.br"]
 
 
+_ALVO = {"domain": "exemplo.com.br", "fuzzer": "*original", "dns_a": ["1.2.3.4"]}
+
+
+async def _resultado(ad: DnstwistAdapter, tmp_path: Path, itens: list[dict]) -> RawResults:
+    saida = tmp_path / "out.json"
+    saida.write_text(json.dumps(itens), encoding="utf-8")
+    ad._outs["x"] = saida  # noqa: SLF001
+    return await ad.fetch_results(ScanHandle(adapter="dnstwist", native_id="x"))
+
+
+async def test_dnstwist_servfail_vira_lacuna_e_nao_typosquat(tmp_path: Path) -> None:
+    """O dnstwist conta `!ServFail` como registrado: era um achado de domínio inexistente."""
+    ad = DnstwistAdapter(bin_path="dnstwist")
+    raw = await _resultado(
+        ad,
+        tmp_path,
+        [
+            _ALVO,
+            {"domain": "ex.emplo.com.br", "fuzzer": "subdomain", "dns_a": ["!ServFail"]},
+            {"domain": "exemp1o.com.br", "fuzzer": "homoglyph", "dns_a": ["5.6.7.8"]},
+        ],
+    )
+    assert [f.target.value for f in await ad.normalize(raw)] == ["exemp1o.com.br"]
+    assert len(raw.coverage_gaps) == 1
+    assert "SERVFAIL para 1 permutação" in raw.coverage_gaps[0]
+
+
+@pytest.mark.parametrize("itens", [[], [{**_ALVO, "dns_a": ["!ServFail"]}]])
+async def test_dnstwist_alvo_que_nao_resolve_declara_lacuna(
+    tmp_path: Path, itens: list[dict]
+) -> None:
+    raw = await _resultado(DnstwistAdapter(bin_path="dnstwist"), tmp_path, itens)
+    assert any("nem o próprio domínio do alvo" in g for g in raw.coverage_gaps)
+
+
+async def test_dnstwist_dns_saudavel_e_zero_achado_sem_lacuna(tmp_path: Path) -> None:
+    ad = DnstwistAdapter(bin_path="dnstwist")
+    raw = await _resultado(ad, tmp_path, [_ALVO])
+    assert raw.coverage_gaps == []
+    assert await ad.normalize(raw) == []
+
+
+async def test_dnstwist_clone_com_mx_e_pagina_parecida_e_high() -> None:
+    """O campo do dnstwist é `ssdeep`; o adapter lia `ssdeep_score` e nunca dava HIGH."""
+    clone = {
+        "domain": "exemp1o.com.br",
+        "fuzzer": "homoglyph",
+        "dns_a": ["5.6.7.8"],
+        "dns_mx": ["mx.exemp1o.com.br"],
+        "ssdeep": 88,
+    }
+    ad = DnstwistAdapter(bin_path="dnstwist")
+    achados = await ad.normalize(RawResults(adapter="dnstwist", payload=[clone]))
+    assert [f.severity for f in achados] == [Severity.HIGH]
+
+
 def test_dnstwist_imagem_leva_as_dependencias_do_osint() -> None:
     """Catraca da imagem: ppdeep instalado, e o httpx da ProjectDiscovery na frente
     do script homônimo que o pacote Python `httpx` põe em /usr/local/bin."""
     df = (RAIZ / "docker/images/orchestrator/Dockerfile").read_text(encoding="utf-8")
     assert "ppdeep==" in df
+    assert "dnspython==" in df
     assert 'ENV PATH="/opt/projectdiscovery/bin:${PATH}"' in df
     assert 'test "$(command -v httpx)" = /opt/projectdiscovery/bin/httpx' in df
