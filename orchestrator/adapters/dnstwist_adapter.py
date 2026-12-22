@@ -28,6 +28,12 @@ from orchestrator.domain.schemas import (
 log = structlog.get_logger(__name__)
 
 
+# O padrão do dnstwist é CPUs + 4 threads, até 32. Medido em 22/12/2026 contra um DNS de
+# 20 ms: 22 threads dão 1042 consultas por segundo, e 4 dão 180, com as mesmas consultas.
+# Rajada desse tamanho satura o resolvedor da rede do cliente, que passa a responder
+# SERVFAIL para todo mundo, inclusive para o próprio scan.
+_THREADS = 4
+
 _SERVFAIL = "!ServFail"
 _REGISTROS = ("dns_ns", "dns_a", "dns_aaaa", "dns_mx")
 
@@ -100,6 +106,8 @@ class DnstwistAdapter:
             "--registered",  # só retornar permutações registradas
             "--mxcheck",
             "--whois",
+            "--threads",
+            str(_THREADS),
             target.value,
         ]
         # `--ssdeep` está depreciado desde a 20240812 e precisa da lib `ppdeep`. Sem ela

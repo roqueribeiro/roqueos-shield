@@ -81,6 +81,8 @@ async def test_dnstwist_usa_lsh_ssdeep_e_nao_a_flag_depreciada(
         argv = list(chamadas[0])
         assert "--ssdeep" not in argv
         assert argv[argv.index("--lsh") + 1] == "ssdeep"
+        # Sem teto, a rajada de DNS satura o resolvedor da rede do cliente.
+        assert int(argv[argv.index("--threads") + 1]) <= 4
     finally:
         await ad.cleanup(h)
 
