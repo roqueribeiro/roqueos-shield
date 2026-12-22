@@ -137,7 +137,7 @@ Before anything runs against a target, the target passes a scope check in code (
 | --- | --- | --- |
 | Test suite (`pytest`) | **1098 pass, 0 fail**, 22 skipped | Linux, Python 3.13, 2026-12-10 |
 | Continuous integration | green on `main`: lint, types, tests, the silence and effectiveness gates, docs, diagrams, both images build, the standalone UI end to end | GitHub Actions on every pull request |
-| Published images | `v0.7.23` and `v0.7.23-standalone`, amd64 and arm64; operator image `roqueos-shield-operador:v0.7.23`, amd64 | release record of 2026-12-11 ~05:00 UTC |
+| Published images | `v0.7.25` and `v0.7.25-standalone`, amd64 and arm64; operator image `roqueos-shield-operador:v0.7.25`, amd64 | release record of 2026-12-22 ~17:45 UTC |
 | One-command install and first run | installer, first-run code, allowing a lab target, a Web scan of OWASP Juice Shop (49 findings, 8m35s to 13m), the four result tabs, the PDF, `--update` keeping data and port | macOS, release candidate image, 2026-11-07 |
 | Inside RoqueOS | RoqueOS server 1.65.3 deploys engine and operator `v0.7.22` with the Hermes engine on. On the lab Juice Shop, `POST /investigate` answered 202 in 0.015 s, Hermes split the SQL injection into two subagents (2 at a time), their steps reached the live graph, and the run closed at the 60-minute cap as a partial report: an 8-step chain from the SQLite error to an admin login bypass, in both reports. Seven Cloudflare 524s from the home model ate about 25 of the 60 minutes | `/health` and a lab run on 2026-12-11 03:01–04:02 UTC |
 | Hermes against the lab Juice Shop | 3 challenges solved in 1,800 s, against 1 for the leashed loop in 319 s, same local model | `scripts/placar_agentes.py`, one run each, difficulty 1 only, 2026-12-05 |
