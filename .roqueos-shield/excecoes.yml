@@ -57,11 +57,6 @@
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
-  arquivo: .claude/hooks/format-python.py
-  motivo: argv em lista com o formatador e o caminho do arquivo, só na máquina de desenvolvimento
-  validade: 2027-06-30
-
-- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
   arquivo: docker/images/kali-toolbox/runner.py
   motivo: sh -c de propósito para expandir a chave dentro do processo, só entram inteiros convertidos por int()
   validade: 2027-06-30
