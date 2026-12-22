@@ -7,9 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.25] - 2026-12-22
+
+Primeira versão da correção do perfil Exposição a virar release. As imagens `v0.7.24` chegaram ao Docker Hub, mas o SAST da esteira reprovou antes do merge: a tela da `v0.7.24-standalone` tem as CVEs abaixo. Use a 0.7.25.
+
+### Security
+
+- **Quatro CVEs altas saem das dependências.** `vue-i18n` 11.4.19 (CVE-2026-144407 e CVE-2026-144408) e `dompurify` 3.5.1 (CVE-2026-144292) na tela da imagem standalone; `mcp` 1.30.0 (CVE-2026-115563) no lock de desenvolvimento, onde o `semgrep` fixava a 1.29.0. A imagem do motor já usava o `mcp` corrigido e não leva a tela.
+- **As exceções do SAST da esteira ficam escritas, com motivo e validade.** `.roqueos-shield/excecoes.yml` cobre as chamadas de subprocesso em lista e os defeitos plantados no gabarito de testes, até 30/06/2027. `tests/unit/test_excecoes_sast.py` limita o alcance: IaC fora do gabarito, Dockerfile como root ou exceção de arquivo que não existe mais reprovam.
+
+### Changed
+
+- A regra de `random` previsível passa de CWE-330, que o MITRE desaconselha por ser genérico, para CWE-338.
+
+## [0.7.24] - 2026-12-22
+
 ### Fixed
 
+- **O perfil Exposição (OSINT) volta a rodar.** No RoqueOS, um scan de Exposição em `orgavisto.com.br` fechou em **Falhou** em 5 s com os quatro vetores pulados. Dois eram defeito da imagem: o `dnstwist` saía com código 2 (`missing ssdeep library`) porque a imagem não levava o `ppdeep`, e o `subdomain_takeover` não achava `subfinder` nem `httpx`, que só existiam no kali-toolbox. A imagem agora leva o `ppdeep` e o `dnspython` (pins; sem o segundo o dnstwist não lê MX, que decide a severidade) e os dois binários da ProjectDiscovery, em `/opt/projectdiscovery/bin` na frente do PATH: o pacote Python `httpx` instala um script `/usr/local/bin/httpx` homônimo que o sombrearia. O build reprova se qualquer um deles não executar. Os outros dois (`github_exposure`, `shodan`) são as chaves `GITHUB_TOKEN` e `SHODAN_API_KEY`, configuração e não defeito.
+- **O dnstwist que falha diz por quê.** O adapter lia o stderr e o descartava; a tela mostrava só "terminou com status failed". Agora o fim do stderr vai no motivo do vetor pulado. A flag depreciada `--ssdeep` virou `--lsh ssdeep`, e o próprio domínio do alvo (`*original`) deixou de virar achado "Typosquat detectado". O `!ServFail`, que o dnstwist conta como registrado, deixou de virar typosquat e passa a ser lacuna de cobertura, e o alvo que não resolve também declara lacuna. A similaridade da página é lida do campo certo (`ssdeep`, não `ssdeep_score`): um clone com MX nunca chegava a HIGH. O dnstwist roda com 4 threads: o padrão dele chegou a 1042 consultas de DNS por segundo na medição, contra 180 com o teto, e uma rajada assim pode saturar o resolvedor da rede. Testes em `tests/unit/test_dnstwist_adapter.py`, com mutação em cada ponta.
 - **A fotografia do código enviado não escapa para outro repositório.** `fotografar_em_git` rodava `git init/add/commit` herdando o ambiente do processo; dentro de um hook do git (o pre-push do `roqueos-gate`), `GIT_DIR` e `GIT_INDEX_FILE` apontavam o repositório de quem dava push, e os testes fizeram cinco commits "codigo enviado" na branch dele, um apagando a árvore inteira (21/12/2026). O git agora roda sem as variáveis locais de repositório (`git rev-parse --local-env-vars`). Teste em `tests/unit/test_codigo_enviado.py`.
+
+### Security
+
+- **Os scanners em Go saem compilados do fonte, e a lista de aceites do Trivy zera.** As releases oficiais de nuclei, gitleaks, trivy, subfinder e httpx saíam com Go anterior ao 1.27.5 e com `x/net` e `klauspost/compress` vulneráveis, e o Trivy do release barraria a 0.7.24. Os cinco passam a ser compilados no build do mesmo tag oficial, com o commit conferido, Go 1.27.5 e as dependências corrigidas; no nuclei sobem também kin-openapi, go-git e grpc. A versão de cada ferramenta não muda. Os aceites do `.trivyignore.yaml`, que venciam em 23/12/2026, saíram todos.
 
 ### Added
 

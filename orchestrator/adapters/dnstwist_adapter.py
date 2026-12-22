@@ -28,12 +28,57 @@ from orchestrator.domain.schemas import (
 log = structlog.get_logger(__name__)
 
 
+# O padrão do dnstwist é CPUs + 4 threads, até 32. Medido em 22/12/2026 contra um DNS de
+# 20 ms: 22 threads dão 1042 consultas por segundo, e 4 dão 180, com as mesmas consultas.
+# Rajada desse tamanho satura o resolvedor da rede do cliente, que passa a responder
+# SERVFAIL para todo mundo, inclusive para o próprio scan.
+_THREADS = 4
+
+_SERVFAIL = "!ServFail"
+_REGISTROS = ("dns_ns", "dns_a", "dns_aaaa", "dns_mx")
+
+
+def _respostas(item: dict[str, Any], registro: str) -> list[str]:
+    """Os valores que o DNS respondeu de verdade, sem o marcador de falha."""
+    return [v for v in (item.get(registro) or []) if v != _SERVFAIL]
+
+
+def _so_servfail(item: dict[str, Any]) -> bool:
+    """O DNS falhou para esta permutação e nenhum registro respondeu."""
+    falhou = any(_SERVFAIL in (item.get(r) or []) for r in _REGISTROS)
+    return falhou and not any(_respostas(item, r) for r in _REGISTROS)
+
+
+def _lacunas(items: list[dict[str, Any]]) -> list[str]:
+    """O que o DNS não deixou verificar.
+
+    O dnstwist dispara milhares de consultas; um resolvedor que satura responde SERVFAIL
+    ou não responde, e a permutação some da saída. O próprio alvo serve de sonda: se nem
+    ele resolveu, o zero não quer dizer nada.
+    """
+    lacunas: list[str] = []
+    original = [i for i in items if i.get("fuzzer") == "*original"]
+    if not any(_respostas(i, r) for i in original for r in _REGISTROS):
+        lacunas.append(
+            "o dnstwist não resolveu nem o próprio domínio do alvo: o DNS falhou ou "
+            "saturou durante a execução. Zero domínios parecidos NÃO significa ausência "
+            "de typosquatting."
+        )
+    sem_resposta = [i for i in items if i.get("fuzzer") != "*original" and _so_servfail(i)]
+    if sem_resposta:
+        lacunas.append(
+            f"o DNS devolveu SERVFAIL para {len(sem_resposta)} permutação(ões): elas não "
+            "foram verificadas."
+        )
+    return lacunas
+
+
 class DnstwistAdapter:
     name = "dnstwist"
 
     def __init__(self, bin_path: str | None = None) -> None:
         self.bin = bin_path or shutil.which("dnstwist") or "dnstwist"
-        self._tasks: dict[str, asyncio.Task[int]] = {}
+        self._tasks: dict[str, asyncio.Task[tuple[int, str]]] = {}
         self._outs: dict[str, Path] = {}
 
     async def health(self) -> bool:
@@ -61,22 +106,30 @@ class DnstwistAdapter:
             "--registered",  # só retornar permutações registradas
             "--mxcheck",
             "--whois",
+            "--threads",
+            str(_THREADS),
             target.value,
         ]
+        # `--ssdeep` está depreciado desde a 20240812 e precisa da lib `ppdeep`. Sem ela
+        # o dnstwist sai com código 2 ("missing ssdeep library") em menos de um segundo,
+        # e foi exatamente assim que todo scan de Exposição falhou em produção até a
+        # 0.7.24: a imagem levava o dnstwist sem o ppdeep.
         if options.get("ssdeep", True):
-            cmd.append("--ssdeep")
+            cmd.extend(["--lsh", "ssdeep"])
 
         log.info("dnstwist.start_scan", cmd=cmd)
 
-        async def _run() -> int:
+        async def _run() -> tuple[int, str]:
             with out_path.open("wb") as f:
                 p = await asyncio.create_subprocess_exec(
                     *cmd,
                     stdout=f,
                     stderr=asyncio.subprocess.PIPE,
                 )
-                await p.communicate()
-                return p.returncode or 0
+                _, err = await p.communicate()
+                # O stderr era lido e jogado fora: a tela dizia "terminou com status
+                # failed" e o motivo real ("missing ssdeep library") morria aqui.
+                return p.returncode or 0, (err or b"").decode("utf-8", "replace")
 
         native_id = str(uuid4())
         self._outs[native_id] = out_path
@@ -93,7 +146,14 @@ class DnstwistAdapter:
             return ScanStatus.FAILED
         if not task.done():
             return ScanStatus.RUNNING
-        return ScanStatus.DONE if task.result() == 0 else ScanStatus.FAILED
+        rc, err = task.result()
+        if rc != 0:
+            ultimas = [linha for linha in err.strip().splitlines() if linha.strip()][-3:]
+            motivo = " | ".join(ultimas) or "sem stderr"
+            raise ScanIntegrityError(
+                f"dnstwist saiu com código {rc}: {motivo}. Typosquatting NÃO foi verificado."
+            )
+        return ScanStatus.DONE
 
     async def cleanup(self, handle: ScanHandle) -> None:
         from orchestrator.adapters._cleanup import cleanup_subprocess_handle
@@ -121,7 +181,7 @@ class DnstwistAdapter:
             raise ScanIntegrityError(
                 f"saída do dnstwist não é JSON válido ({e}): resultado não confiável."
             ) from e
-        return RawResults(adapter=self.name, payload=items)
+        return RawResults(adapter=self.name, payload=items, coverage_gaps=_lacunas(items))
 
     async def normalize(self, raw: RawResults) -> list[Finding]:
         findings: list[Finding] = []
@@ -130,9 +190,18 @@ class DnstwistAdapter:
         for item in raw.payload:
             permutation = item.get("domain", "")
             fuzzer = item.get("fuzzer", "")
-            dns_a = item.get("dns_a") or []
-            dns_mx = item.get("dns_mx") or []
-            ssdeep = item.get("ssdeep_score")
+            # O dnstwist devolve o próprio alvo como `*original`. Virava achado
+            # "Typosquat detectado: <o seu domínio>".
+            if fuzzer == "*original":
+                continue
+            # `!ServFail` é o DNS que não respondeu, não um domínio registrado. O
+            # dnstwist conta como registrado, e viraria um typosquat que não existe; a
+            # permutação sem resposta já entrou na lacuna do fetch_results.
+            if _so_servfail(item):
+                continue
+            dns_a = _respostas(item, "dns_a")
+            dns_mx = _respostas(item, "dns_mx")
+            ssdeep = item.get("ssdeep")
 
             # heurística de severity: se tem MX + DNS + ssdeep alto = high (phishing ativo provável)
             sev = Severity.LOW
@@ -151,7 +220,7 @@ class DnstwistAdapter:
                     title=f"Typosquat detectado: {permutation} ({fuzzer})",
                     description=(
                         f"Domínio {permutation} registrado, similar ao alvo. "
-                        f"DNS A: {dns_a}, MX: {dns_mx}, ssdeep_score: {ssdeep}"
+                        f"DNS A: {dns_a}, MX: {dns_mx}, ssdeep: {ssdeep}"
                     ),
                     severity=sev,
                     confidence=Confidence.FIRM,

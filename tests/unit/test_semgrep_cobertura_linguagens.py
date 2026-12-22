@@ -91,7 +91,7 @@ def test_regras_proprias_existem_e_cobrem_as_lacunas_medidas() -> None:
     assert cwe["roqueshield.java.comando-montado-por-concatenacao"] == ["CWE-78"]
     assert cwe["roqueshield.csharp.comando-montado-por-concatenacao"] == ["CWE-78"]
     assert cwe["roqueshield.go.tls-sem-verificacao-de-certificado"] == ["CWE-295"]
-    assert cwe["roqueshield.python.aleatorio-previsivel"] == ["CWE-330"]
+    assert cwe["roqueshield.python.aleatorio-previsivel"] == ["CWE-338"]
     assert cwe["roqueshield.python.flask-resposta-com-entrada-sem-escapar"] == ["CWE-79"]
 
 

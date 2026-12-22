@@ -11,63 +11,75 @@
 # amd64). For arm64, swap the *_amd64 / _x64 release assets for their arm64
 # equivalents.
 
-# ---- nuclei, compilado do fonte da release oficial ---------------------------
-# Em 07/12/2026 a última release do nuclei (3.11.1) saía com go-jose 4.1.4
-# (CVE-2026-116587) e x/net 0.56 (CVE-2026-78661), os dois corrigidos upstream, e com
-# a stdlib do Go anterior à 1.27.4 (CVE-2026-97054). Sem release corrigida, o binário
-# é compilado aqui do MESMO tag oficial, só com essas duas dependências subidas e o
-# Go atual. Cross-compile no BUILDPLATFORM (sem emulação). Quando sair um nuclei com
-# as versões corrigidas, voltar ao download do binário oficial e apagar este estágio.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS nuclei-build
+# ---- scanners em Go, compilados do fonte das releases oficiais ----------------
+# Em 22/12/2026 as últimas releases de nuclei, gitleaks, trivy, subfinder e httpx saíam
+# todas com Go anterior ao 1.27.5 e com x/net e klauspost/compress vulneráveis (CVE-2026-
+# 97044, CVE-2026-97053, CVE-2026-116591 e outras), e o Trivy do release reprova HIGH com
+# correção. Sem release corrigida, cada binário é compilado aqui do MESMO tag oficial, só
+# com as dependências vulneráveis subidas e o Go atual: a versão da ferramenta não muda.
+# Cross-compile no BUILDPLATFORM (sem emulação). Quando sair release corrigida de um
+# deles, voltar ao download do binário oficial e apagar a linha dele.
+#
+# Tag do git pode ser movida; o commit não. O build morre se a tag deixar de apontar para
+# o commit conferido.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS go-scanners
 ARG TARGETARCH
 ARG NUCLEI_VERSION=3.11.1
-# Tag do git pode ser movida; o commit não. O build morre se a tag deixar de apontar
-# para o commit conferido em 07/12/2026.
 ARG NUCLEI_COMMIT=a8c88feb4a1c8e961b7902534ce3af97e9d524a4
-RUN git clone --depth 1 --branch "v${NUCLEI_VERSION}" https://github.com/projectdiscovery/nuclei.git /src \
-    && test "$(git -C /src rev-parse HEAD)" = "${NUCLEI_COMMIT}"
-WORKDIR /src
-RUN go get github.com/go-jose/go-jose/v4@v4.1.6 golang.org/x/net@v0.62.0 \
-    && go mod tidy \
-    && CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH:-amd64}" \
-       go build -trimpath -ldflags "-s -w" -o /out/nuclei ./cmd/nuclei
+ARG GITLEAKS_VERSION=8.30.1
+ARG GITLEAKS_COMMIT=83d9cd684c87d95d656c1458ef04895a7f1cbd8e
+ARG TRIVY_VERSION=0.76.2
+ARG TRIVY_COMMIT=3f6334d223b52188324af3b9923b4249cd206652
+ARG SUBFINDER_VERSION=2.17.0
+ARG SUBFINDER_COMMIT=c97f25802892093060f0fc424bfc3f39e273693a
+ARG HTTPX_VERSION=1.12.0
+ARG HTTPX_COMMIT=4b6a9a9d476f94a4f3a630f37051f5671ecfb1f8
+# sharing=locked faz uma arquitetura esperar a outra: o pacote ec2 da AWS, que o Trivy
+# usa, precisa de alguns GB, e compilado para as duas juntas estoura uma VM de 8 GB.
+ENV DEPS="golang.org/x/net@v0.64.0 github.com/klauspost/compress@v1.20.2"
+COPY docker/images/orchestrator/compila-go.sh /usr/local/bin/compila-go
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
+    compila-go projectdiscovery/nuclei "${NUCLEI_VERSION}" "${NUCLEI_COMMIT}" ./cmd/nuclei "" \
+      github.com/go-jose/go-jose/v4@v4.1.6 github.com/getkin/kin-openapi@v0.149.0 \
+      github.com/go-git/go-git/v5@v5.19.2 google.golang.org/grpc@v1.83.2
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
+    compila-go projectdiscovery/subfinder "${SUBFINDER_VERSION}" "${SUBFINDER_COMMIT}" ./cmd/subfinder
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
+    compila-go projectdiscovery/httpx "${HTTPX_VERSION}" "${HTTPX_COMMIT}" ./cmd/httpx
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
+    compila-go gitleaks/gitleaks "${GITLEAKS_VERSION}" "${GITLEAKS_COMMIT}" . \
+      "-X github.com/zricethezav/gitleaks/v8/version.Version=${GITLEAKS_VERSION}"
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
+    compila-go aquasecurity/trivy "${TRIVY_VERSION}" "${TRIVY_COMMIT}" ./cmd/trivy \
+      "-X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION}"
 
 # ---- scanner CLIs (download once, copy into the final image) ----------------
 FROM debian:bookworm-slim AS tools
-# TARGETARCH vem do buildx: `amd64` ou `arm64`. Ate 2026-08-29 as quatro URLs
-# abaixo eram amd64 fixo, entao a imagem so existia para amd64 — e a stack do
+# TARGETARCH vem do buildx: `amd64` ou `arm64`. Ate 2026-08-29 as URLs de
+# download eram amd64 fixo, entao a imagem so existia para amd64 — e a stack do
 # RoqueShield NAO subia num Mac Apple Silicon nem num servidor ARM, com um
 # "no matching manifest for linux/arm64/v8" que nao diz nada sobre a causa.
-# Cada projeto nomeia o asset de um jeito, e por isso os tres mapas: o gitleaks
-# chama o amd64 de `x64`, e o trivy usa `Linux-64bit`/`Linux-ARM64`.
+# Só o trufflehog ainda é baixado pronto: a release dele sai sem CVE com correção.
 ARG TARGETARCH
-ARG NUCLEI_VERSION=3.11.1
-ARG GITLEAKS_VERSION=8.30.1
 ARG TRUFFLEHOG_VERSION=3.99.2
-# 0.58.1 nao baixa mais: o asset trivy_0.58.1_Linux-64bit.tar.gz devolve 404, e o
-# mesmo vale para 0.58.2, 0.59.1 e 0.60.0 -- a aquasecurity podou os binarios das
-# releases antigas. Medido em 2026-08-29: das cinco versoes testadas so a atual
-# responde 200. Um pin de release do GitHub nao e imutavel como um digest de
-# imagem; se este 404 voltar, e subir a versao de novo, nao vendorizar o binario.
-ARG TRIVY_VERSION=0.76.2
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /tools
-COPY --from=nuclei-build /out/nuclei /usr/local/bin/nuclei
+COPY --from=go-scanners /out/nuclei /out/gitleaks /out/trivy /usr/local/bin/
+# subfinder e httpx servem ao subdomain_takeover do perfil Exposicao. Ate a 0.7.23 so
+# existiam no kali-toolbox, e todo OSINT pulava o vetor com "subfinder/httpx/nuclei
+# ausentes". Vao para /opt/projectdiscovery/bin, e nao para /usr/local/bin, porque o
+# pacote Python `httpx` (dependencia do app) instala um script /usr/local/bin/httpx que
+# sobrescreveria este; o PATH da imagem final poe este diretorio na frente.
+COPY --from=go-scanners /out/subfinder /out/httpx /opt/projectdiscovery/bin/
 RUN set -eux; \
     ARCH="${TARGETARCH:-amd64}"; \
-    case "$ARCH" in \
-      amd64) GL_ARCH=x64;   TV_ARCH=Linux-64bit ;; \
-      arm64) GL_ARCH=arm64; TV_ARCH=Linux-ARM64 ;; \
-      *) echo "arquitetura sem binario publicado: $ARCH" >&2; exit 1 ;; \
-    esac; \
-    curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${GL_ARCH}.tar.gz" | tar -xz -C /usr/local/bin gitleaks; \
     curl -fsSL "https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/trufflehog_${TRUFFLEHOG_VERSION}_linux_${ARCH}.tar.gz" | tar -xz -C /usr/local/bin trufflehog; \
-    curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${TV_ARCH}.tar.gz" | tar -xz -C /usr/local/bin trivy; \
-    chmod +x /usr/local/bin/nuclei /usr/local/bin/gitleaks /usr/local/bin/trufflehog /usr/local/bin/trivy; \
     # Binario da arquitetura errada so falha quando alguem roda um scan, e ai o
     # adapter vira scanners_skipped sem ninguem entender por que. Conferir aqui.
-    for b in nuclei gitleaks trufflehog trivy; do "$b" --version >/dev/null 2>&1 || "$b" -version >/dev/null 2>&1 || { echo "$b nao executa em $ARCH" >&2; exit 1; }; done
+    for b in nuclei gitleaks trufflehog trivy /opt/projectdiscovery/bin/subfinder /opt/projectdiscovery/bin/httpx; do \
+      "$b" --version >/dev/null 2>&1 || "$b" -version >/dev/null 2>&1 || "$b" version >/dev/null 2>&1 || { echo "$b nao executa em $ARCH" >&2; exit 1; }; \
+    done
 
 # ---- ruleset do Semgrep, embarcado e validado no build ----------------------
 # O mesmo script do job regua-deteccao do CI (scripts/semgrep_ruleset.sh): o pin, as
@@ -151,6 +163,8 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 # container), então sem ele o health() falhava e o scan era pulado EM SILÊNCIO — um
 # scan de IMAGE não rodava nada e o relatório continuava listando "trivy".
 COPY --from=tools /usr/local/bin/nuclei /usr/local/bin/gitleaks /usr/local/bin/trufflehog /usr/local/bin/trivy /usr/local/bin/
+COPY --from=tools /opt/projectdiscovery/bin /opt/projectdiscovery/bin
+ENV PATH="/opt/projectdiscovery/bin:${PATH}"
 
 # Ruleset do Semgrep offline (~24MB). Sem ele o SAST -- o UNICO scanner que le o
 # codigo -- depende do registry, e some justamente na rede restrita que e o
@@ -185,7 +199,7 @@ COPY pyproject.toml uv.lock /app/
 RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
     && uv pip install --system --no-cache-dir -r /tmp/requirements.txt \
     && uv pip install --system --no-cache-dir -c /tmp/requirements.txt \
-        dnstwist==20250130 semgrep==1.182.1 \
+        dnstwist==20250130 ppdeep==20260221 dnspython==2.9.2 semgrep==1.182.1 \
     # O semgrep fixa mcp==1.29.0 em todas as versões até a 1.186.0 (18/11/2026), e a
     # 1.29.0 tem a CVE-2026-115563 (o cliente OAuth do SDK podia mandar credencial para
     # outro servidor), corrigida na 1.30.0. O semgrep só usa o mcp no subcomando
@@ -234,6 +248,18 @@ RUN set -eux; \
     # Instalado nao e o mesmo que executa: 3.0.34 tambem "instalava".
     checkov --version; \
     python -c "import litellm; print('litellm intacto')"
+
+# Os vetores do perfil Exposicao (OSINT) conferidos no build. Ate a 0.7.23 a imagem
+# passava aqui e todo scan de Exposicao falhava em 5 s: o dnstwist sem o ppdeep sai
+# com codigo 2 na primeira flag de hash; sem o dnspython ele resolve so o registro A e
+# perde o MX, que decide a severidade no adapter; e o httpx que o PATH achava seria o script
+# do pacote Python, nao o da ProjectDiscovery.
+RUN set -eux; \
+    python -c "import ppdeep, dns.resolver"; \
+    dnstwist --help >/dev/null; \
+    test "$(command -v httpx)" = /opt/projectdiscovery/bin/httpx; \
+    test "$(command -v subfinder)" = /opt/projectdiscovery/bin/subfinder; \
+    for b in subfinder httpx nuclei; do "$b" -version >/dev/null 2>&1; done
 
 COPY orchestrator /app/orchestrator
 COPY alembic.ini /app/
