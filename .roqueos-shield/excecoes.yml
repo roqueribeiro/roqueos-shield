@@ -1,0 +1,146 @@
+# Exceções do SAST da esteira (formato em roqueos-ecosystem/esteira/README.md).
+# Aprovadas pelo Roque em 22/12/2026, depois de ler cada ponto. Exceção vencida volta a
+# reprovar sozinha. A catraca que limita o alcance delas: tests/unit/test_excecoes_sast.py.
+#
+# 1. Regras "audit" de subprocesso: avisam toda chamada com argumento não literal. Aqui o
+#    argv é sempre lista, sem shell, e o alvo que começa com "-" é recusado antes
+#    (domain/target_validator.py). Uma entrada por arquivo: arquivo novo reprova.
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/checkov_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/dnstwist_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/gitleaks_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/kube_bench_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/nmap_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/nuclei_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/trivy_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/adapters/trufflehog_adapter.py
+  motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/ai/agentic/executor.py
+  motivo: argv em lista, sem shell, já conferido pela política de comando do executor
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+  arquivo: orchestrator/standalone/supervisor.py
+  motivo: argv fixo dos serviços do container único, sem entrada de usuário
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
+  arquivo: .claude/hooks/format-python.py
+  motivo: argv em lista com o formatador e o caminho do arquivo, só na máquina de desenvolvimento
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
+  arquivo: docker/images/kali-toolbox/runner.py
+  motivo: sh -c de propósito para expandir a chave dentro do processo, só entram inteiros convertidos por int()
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
+  arquivo: orchestrator/domain/codigo.py
+  motivo: argv em lista, sem shell, com o git isolado do ambiente
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
+  arquivo: scripts/placar_agentes.py
+  motivo: argv em lista, script de medição que só o mantenedor roda
+  validade: 2027-06-30
+
+- regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
+  arquivo: scripts/regua.py
+  motivo: argv em lista, script de medição que só o mantenedor roda
+  validade: 2027-06-30
+
+# 2. Defeitos plantados em tests/regua/repo_sintetico, o gabarito que prova que os scanners
+#    acham. A esteira não lê o caminho dos achados do Trivy, então estas não levam `arquivo`
+#    e valem para o repo todo: a catraca reprova IaC fora do gabarito e Dockerfile como root.
+
+- regra: AWS-0026
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0080
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0086
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0087
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0091
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0092
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0093
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0107
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0132
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: AWS-0180
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: DS-0002
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: KSV-0009
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: KSV-0014
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: KSV-0017
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30
+
+- regra: KSV-0118
+  motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
+  validade: 2027-06-30

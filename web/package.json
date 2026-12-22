@@ -1,6 +1,6 @@
 {
   "name": "roqueshield-web",
-  "version": "0.7.24",
+  "version": "0.7.25",
   "private": true,
   "description": "Tela do RoqueShield standalone: a versão da tela do RoqueOS que roda servida pelo próprio shield.",
   "license": "Apache-2.0",
@@ -17,7 +17,7 @@
     "jspdf-autotable": "5.0.8",
     "quasar": "2.33.2",
     "vue": "3.5.43",
-    "vue-i18n": "11.4.16",
+    "vue-i18n": "11.4.19",
     "vue-router": "4.6.4"
   },
   "devDependencies": {
