@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **No perfil Exposição, `gitleaks` e `trufflehog` não somem mais do relatório.** Sem o `GITHUB_TOKEN`, os dois eram pedidos e não apareciam nem como rodados nem como pulados. Agora saem como pulados, com o motivo. Se a busca no GitHub roda e não acha repositório, um achado INFO diz que não havia o que varrer, e a cobertura segue completa. Falha em parte dos repositórios aparece só como pulado, com quantos foram varridos.
+- **A varredura de segredo nos repositórios achados diz o que ficou de fora.** Os repositórios além dos 5 primeiros eram descartados sem aviso, e a lacuna declarada pelo `github_exposure` era enviada ao `gitleaks` como se fosse um repositório.
+
 ## [0.7.25] - 2026-12-22
 
 Primeira versão da correção do perfil Exposição a virar release. As imagens `v0.7.24` chegaram ao Docker Hub, mas o SAST da esteira reprovou antes do merge: a tela da `v0.7.24-standalone` tem as CVEs abaixo. Use a 0.7.25.
