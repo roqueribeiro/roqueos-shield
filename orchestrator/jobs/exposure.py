@@ -9,10 +9,12 @@ Read-only sobre dados públicos.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from uuid import UUID, uuid4
 
 import structlog
 
+from orchestrator.adapters.base import coverage_gap_finding
 from orchestrator.adapters.dnstwist_adapter import DnstwistAdapter
 from orchestrator.adapters.github_exposure_adapter import GitHubExposureAdapter
 from orchestrator.adapters.gitleaks_adapter import GitleaksAdapter
@@ -21,7 +23,7 @@ from orchestrator.adapters.subdomain_takeover_adapter import SubdomainTakeoverAd
 from orchestrator.adapters.trufflehog_adapter import TrufflehogAdapter
 from orchestrator.ai.analyzer import triage_batch
 from orchestrator.config import settings
-from orchestrator.domain.schemas import AssetType, Target
+from orchestrator.domain.schemas import AssetType, Confidence, Finding, Severity, Target
 from orchestrator.jobs.pipelines import (
     ScanResult,
     _ensure_scan_row,
@@ -31,6 +33,104 @@ from orchestrator.jobs.pipelines import (
 from orchestrator.reporting.renderer import render_html
 
 log = structlog.get_logger(__name__)
+
+
+async def _segredos_nos_repos(
+    result: ScanResult,
+    *,
+    repos: list[str],
+    teto: int,
+    rodou: Callable[[str], None],
+    pulou: Callable[[str, str], None],
+) -> None:
+    """gitleaks e trufflehog nos repos que o GitHub achou, sempre com desfecho declarado.
+
+    Os dois só têm alvo depois do `github_exposure`. Sem ele (o caso normal de quem não
+    pôs `GITHUB_TOKEN`), saíam do relatório: pedidos no scan, nem rodados nem pulados.
+
+    - GitHub não rodou: pulados, porque ninguém sabe se havia repositório.
+    - GitHub rodou e não achou repositório: contam como rodados, com um achado INFO que
+      diz isso. Não havia o que varrer; pular aqui faria a empresa sem vazamento, o
+      melhor resultado possível, nunca ter cobertura completa.
+    - Falhou em algum repositório: pulado, com quantos foram varridos no motivo. Nunca
+      nas duas listas.
+    """
+    adapters = (GitleaksAdapter(), TrufflehogAdapter())
+    if "github_exposure" in result.scanners_skipped:
+        for adapter in adapters:
+            pulou(
+                adapter.name,
+                "o github_exposure não rodou, e é ele que acha os repositórios: "
+                "nenhum foi varrido atrás de segredo",
+            )
+        return
+    if not repos:
+        result.findings.append(
+            Finding(
+                scan_id=result.scan_id,
+                target=result.target,
+                source_tool="github_exposure",
+                source_rule_id="github_exposure-sem-repositorio",
+                title="Nenhum repositório para varrer atrás de segredo",
+                description=(
+                    "A busca no GitHub não achou repositório público que cite o alvo, "
+                    "então o gitleaks e o trufflehog não tinham o que varrer."
+                ),
+                severity=Severity.INFO,
+                confidence=Confidence.CERTAIN,
+            )
+        )
+        for adapter in adapters:
+            rodou(adapter.name)
+        return
+
+    alvos = repos[: max(teto, 0)]
+    if not alvos:
+        for adapter in adapters:
+            pulou(adapter.name, f"varredura desligada: {len(repos)} repositório(s) sem varrer")
+        return
+    if len(alvos) < len(repos):
+        result.findings.append(
+            coverage_gap_finding(
+                adapter="segredos-nos-repos",
+                gaps=[
+                    f"{len(repos)} repositórios achados e só os {len(alvos)} primeiros "
+                    "varridos atrás de segredo. Sem varrer: "
+                    + ", ".join(repos[len(alvos) :][:5])
+                    + (", ..." if len(repos) - len(alvos) > 5 else "")
+                ],
+                scan_id=result.scan_id,
+                target=result.target,
+            )
+        )
+
+    for adapter in adapters:
+        if not await adapter.health():
+            pulou(
+                adapter.name,
+                "binário ausente — os repos descobertos NÃO foram varridos atrás de segredo",
+            )
+            continue
+        falhas: list[str] = []
+        for repo_url in alvos:
+            repo_target = Target(asset_type=AssetType.REPO, value=repo_url)
+            try:
+                achados = await _run_adapter(adapter, repo_target, options={})
+            except Exception as e:  # noqa: BLE001
+                log.exception("exposure.secret_adapter_failed", error=str(e))
+                falhas.append(f"{repo_url}: {e}")
+                continue
+            for f in achados:
+                f.scan_id = result.scan_id
+            result.findings.extend(achados)
+        if falhas:
+            pulou(
+                adapter.name,
+                f"parcial: varreu {len(alvos) - len(falhas)} de {len(alvos)} "
+                f"repositório(s); falhou em " + "; ".join(falhas),
+            )
+        else:
+            rodou(adapter.name)
 
 
 async def run_exposure_scan(
@@ -78,6 +178,7 @@ async def run_exposure_scan(
 
     # 1. GitHub dorks
     gh = GitHubExposureAdapter()
+    repos: list[str] = []
     if await gh.health() and dorks:
         try:
             github_findings = await _run_adapter(
@@ -87,31 +188,13 @@ async def run_exposure_scan(
                 f.scan_id = scan_id
             result.findings.extend(github_findings)
             rodou("github_exposure")
-
-            # 2. Top-N repos descobertos → gitleaks + trufflehog
-            top_repos = list({f.target.value for f in github_findings})[:deep_secrets_in_top_repos]
-            for repo_url in top_repos:
-                repo_target = Target(asset_type=AssetType.REPO, value=repo_url)
-                for adapter in (GitleaksAdapter(), TrufflehogAdapter()):
-                    # O `else` faltava aqui: sem o binário, a varredura profunda de
-                    # segredo nos repos descobertos simplesmente não acontecia, e o
-                    # relatório dizia "5 repos expostos, nenhum segredo neles".
-                    if not await adapter.health():
-                        pulou(
-                            adapter.name,
-                            "binário ausente — os repos descobertos NÃO foram varridos "
-                            "atrás de segredo",
-                        )
-                        continue
-                    try:
-                        secrets_findings = await _run_adapter(adapter, repo_target, options={})
-                        for f in secrets_findings:
-                            f.scan_id = scan_id
-                        result.findings.extend(secrets_findings)
-                        rodou(adapter.name)
-                    except Exception as e:  # noqa: BLE001
-                        log.exception("exposure.secret_adapter_failed", error=str(e))
-                        pulou(adapter.name, f"falhou em {repo_url}: {e}")
+            # Só alvo REPO: a lacuna que o próprio github_exposure declara vem na mesma
+            # lista com a EMPRESA como alvo, e ia para o gitleaks como se fosse um clone.
+            repos = list(
+                dict.fromkeys(
+                    f.target.value for f in github_findings if f.target.asset_type is AssetType.REPO
+                )
+            )
         except Exception as e:  # noqa: BLE001
             log.exception("exposure.github_failed", error=str(e))
             pulou("github_exposure", str(e))
@@ -119,6 +202,15 @@ async def run_exposure_scan(
         pulou("github_exposure", "GITHUB_TOKEN ausente — as dorks não foram consultadas")
     else:
         pulou("github_exposure", "nenhuma dork configurada — nada foi buscado no GitHub")
+
+    # 2. Top-N repos descobertos → gitleaks + trufflehog
+    await _segredos_nos_repos(
+        result,
+        repos=repos,
+        teto=deep_secrets_in_top_repos,
+        rodou=rodou,
+        pulou=pulou,
+    )
 
     # 3. dnstwist por domínio
     dt = DnstwistAdapter()
