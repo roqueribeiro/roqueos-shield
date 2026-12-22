@@ -13,7 +13,7 @@ Primeira versão da correção do perfil Exposição a virar release. As imagens
 
 ### Security
 
-- **Quatro CVEs altas saem das dependências.** `vue-i18n` 11.4.19 (CVE-2026-144407 e CVE-2026-144408) e `dompurify` 3.5.2 (CVE-2026-144292) na tela da imagem standalone; `mcp` 1.30.0 (CVE-2026-115563) no lock de desenvolvimento, onde o `semgrep` fixava a 1.29.0. A imagem do motor já usava o `mcp` corrigido e não leva a tela.
+- **Quatro CVEs altas saem das dependências.** `vue-i18n` 11.4.19 (CVE-2026-144407 e CVE-2026-144408) e `dompurify` 3.5.1 (CVE-2026-144292) na tela da imagem standalone; `mcp` 1.30.0 (CVE-2026-115563) no lock de desenvolvimento, onde o `semgrep` fixava a 1.29.0. A imagem do motor já usava o `mcp` corrigido e não leva a tela.
 - **As exceções do SAST da esteira ficam escritas, com motivo e validade.** `.roqueos-shield/excecoes.yml` cobre as chamadas de subprocesso em lista e os defeitos plantados no gabarito de testes, até 30/06/2027. `tests/unit/test_excecoes_sast.py` limita o alcance: IaC fora do gabarito, Dockerfile como root ou exceção de arquivo que não existe mais reprovam.
 
 ### Changed
