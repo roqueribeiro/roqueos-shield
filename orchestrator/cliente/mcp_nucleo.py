@@ -1,9 +1,7 @@
 """Servidor MCP do RoqueShield: o protocolo, sem transporte.
 
-Escrito à mão, e não com o SDK `mcp`: o lockfile já carrega duas versões dele
-(a 1.x do semgrep e a 2.x do arize-phoenix, em extras diferentes), e a resolução não
-fecha com uma terceira exigência. O que o RoqueShield precisa do protocolo é pouco
-(initialize, ping, tools/list, tools/call), e cabe aqui com teste.
+A implementação não depende do SDK mcp. O subconjunto do protocolo usado pelo
+RoqueShield (initialize, ping, tools/list, tools/call) cabe aqui com teste.
 
 Cada ferramenta chama a API REST com a credencial de quem chamou, então vale o RBAC
 de sempre. Duas regras que a proposta em docs/INTEGRATIONS.md já pedia:
