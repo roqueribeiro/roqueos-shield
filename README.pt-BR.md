@@ -25,7 +25,7 @@
 **O RoqueShield coloca as ferramentas do Kali na mão de uma IA que ataca os seus próprios sistemas como um invasor faria, e diz até onde ela chegou.** É para quem constrói e mantém os próprios apps, sites e servidores e não tem como pagar um time de segurança: um container com tela web, API REST, CLI e servidor MCP, rodando em modelos locais, da primeira linha de código até a produção.
 
 > [!NOTE]
-> **Versão 0.7.23, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use só contra o que é seu ou que você tem autorização por escrito para testar ([SECURITY.md](SECURITY.md), em inglês).
+> **Versão 0.7.24, alpha.** Tudo o que está descrito aqui existe e tem teste; o que foi medido, quando e em quê está em [Estado do projeto](#estado-do-projeto). Interfaces e o schema do banco ainda podem quebrar entre versões menores. Use só contra o que é seu ou que você tem autorização por escrito para testar ([SECURITY.md](SECURITY.md), em inglês).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagramas/contexto.escuro.svg">
@@ -137,7 +137,7 @@ Antes de qualquer coisa rodar contra um alvo, ele passa por uma checagem de esco
 | --- | --- | --- |
 | Suíte de testes (`pytest`) | **1098 passam, 0 falham**, 22 pulados | Linux, Python 3.13, 10/12/2026 |
 | Integração contínua | verde na `main`: lint, tipos, testes, os gates de silêncio e efetividade, docs, diagramas, as duas imagens buildando, a tela standalone de ponta a ponta | GitHub Actions em todo pull request |
-| Imagens publicadas | `v0.7.22` e `v0.7.22-standalone`, amd64 e arm64; imagem do operador `roqueos-shield-operador:v0.7.22`, amd64 | registro da release de 11/12/2026 ~02:20 UTC |
+| Imagens publicadas | `v0.7.23` e `v0.7.23-standalone`, amd64 e arm64; imagem do operador `roqueos-shield-operador:v0.7.23`, amd64 | registro da release de 11/12/2026 ~05:00 UTC |
 | Instalação em um comando e primeiro uso | instalador, código de primeiro uso, liberar um alvo de laboratório, scan Web no OWASP Juice Shop (49 achados, de 8m35s a 13m), as quatro abas do resultado, o PDF, `--update` mantendo dados e porta | macOS, imagem candidata, 07/11/2026 |
 | Dentro do RoqueOS | o servidor do RoqueOS 1.65.3 implanta motor e operador `v0.7.22` com o motor Hermes ligado. No Juice Shop do lab, o `POST /investigate` respondeu 202 em 0,015 s, o Hermes dividiu a SQL injection em dois subagentes (2 por vez), os passos deles chegaram ao grafo ao vivo, e a execução fechou no teto de 60 minutos como relato parcial: cadeia de 8 etapas, do erro do SQLite ao bypass de login como admin, nos dois laudos. Sete 524 do Cloudflare no caminho do modelo da casa comeram uns 25 dos 60 minutos | `/health` e uma execução no lab em 11/12/2026, 03:01–04:02 UTC |
 | Hermes contra o Juice Shop do lab | 3 desafios resolvidos em 1.800 s, contra 1 do laço com coleira em 319 s, mesmo modelo local | `scripts/placar_agentes.py`, uma rodada de cada, só dificuldade 1, 05/12/2026 |

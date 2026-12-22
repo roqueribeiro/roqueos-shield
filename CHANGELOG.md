@@ -7,12 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.7.24] - 2026-12-21
+## [0.7.24] - 2026-12-22
 
 ### Fixed
 
 - **O perfil Exposição (OSINT) volta a rodar.** No RoqueOS, um scan de Exposição em `orgavisto.com.br` fechou em **Falhou** em 5 s com os quatro vetores pulados. Dois eram defeito da imagem: o `dnstwist` saía com código 2 (`missing ssdeep library`) porque a imagem não levava o `ppdeep`, e o `subdomain_takeover` não achava `subfinder` nem `httpx`, que só existiam no kali-toolbox. A imagem agora leva o `ppdeep` (pin) e os dois binários da ProjectDiscovery com checksum conferido, em `/opt/projectdiscovery/bin` na frente do PATH: o pacote Python `httpx` instala um script `/usr/local/bin/httpx` homônimo que o sombrearia. O build reprova se qualquer um deles não executar. Os outros dois (`github_exposure`, `shodan`) são as chaves `GITHUB_TOKEN` e `SHODAN_API_KEY`, configuração e não defeito.
 - **O dnstwist que falha diz por quê.** O adapter lia o stderr e o descartava; a tela mostrava só "terminou com status failed". Agora o fim do stderr vai no motivo do vetor pulado. A flag depreciada `--ssdeep` virou `--lsh ssdeep`, e o próprio domínio do alvo (`*original`) deixou de virar achado "Typosquat detectado". Testes em `tests/unit/test_dnstwist_adapter.py`, com mutação nas três pontas.
+- **A fotografia do código enviado não escapa para outro repositório.** `fotografar_em_git` rodava `git init/add/commit` herdando o ambiente do processo; dentro de um hook do git (o pre-push do `roqueos-gate`), `GIT_DIR` e `GIT_INDEX_FILE` apontavam o repositório de quem dava push, e os testes fizeram cinco commits "codigo enviado" na branch dele, um apagando a árvore inteira (21/12/2026). O git agora roda sem as variáveis locais de repositório (`git rev-parse --local-env-vars`). Teste em `tests/unit/test_codigo_enviado.py`.
+
+### Added
+
+- **Esteira Jenkins.** `Jenkinsfile` (só chama a biblioteca da família) e `scripts/gate.sh`, com os jobs do `ci.yml` que cabem num agente Linux sem Docker: lockfile, ruff, docs, diagramas, silêncio, mypy, pytest com o piso e a tela standalone.
 
 ## [0.7.23] - 2026-12-11
 
