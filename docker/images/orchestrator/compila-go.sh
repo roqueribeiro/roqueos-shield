@@ -16,6 +16,7 @@ fi
 # shellcheck disable=SC2086  # DEPS é uma lista de módulos separada por espaço
 go get ${DEPS} "$@"
 go mod tidy
+# Sem -p, o Go abre um compilador por CPU: com 18 CPUs e 8 GB, falta memória no Trivy.
 CGO_ENABLED=0 GOOS=linux GOARCH="${TARGETARCH:-amd64}" \
-  go build -trimpath -ldflags "-s -w ${LD}" -o "/out/${NOME}" "${PACOTE}"
+  go build -p "${GO_PARALELO:-4}" -trimpath -ldflags "-s -w ${LD}" -o "/out/${NOME}" "${PACOTE}"
 rm -rf "/src/${NOME}"

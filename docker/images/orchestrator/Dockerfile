@@ -34,20 +34,22 @@ ARG SUBFINDER_VERSION=2.17.0
 ARG SUBFINDER_COMMIT=c97f25802892093060f0fc424bfc3f39e273693a
 ARG HTTPX_VERSION=1.12.0
 ARG HTTPX_COMMIT=4b6a9a9d476f94a4f3a630f37051f5671ecfb1f8
+# sharing=locked faz uma arquitetura esperar a outra: o pacote ec2 da AWS, que o Trivy
+# usa, precisa de alguns GB, e compilado para as duas juntas estoura uma VM de 8 GB.
 ENV DEPS="golang.org/x/net@v0.64.0 github.com/klauspost/compress@v1.20.2"
 COPY docker/images/orchestrator/compila-go.sh /usr/local/bin/compila-go
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
     compila-go projectdiscovery/nuclei "${NUCLEI_VERSION}" "${NUCLEI_COMMIT}" ./cmd/nuclei "" \
       github.com/go-jose/go-jose/v4@v4.1.6 github.com/getkin/kin-openapi@v0.149.0 \
       github.com/go-git/go-git/v5@v5.19.2 google.golang.org/grpc@v1.83.2
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
     compila-go projectdiscovery/subfinder "${SUBFINDER_VERSION}" "${SUBFINDER_COMMIT}" ./cmd/subfinder
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
     compila-go projectdiscovery/httpx "${HTTPX_VERSION}" "${HTTPX_COMMIT}" ./cmd/httpx
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
     compila-go gitleaks/gitleaks "${GITLEAKS_VERSION}" "${GITLEAKS_COMMIT}" . \
       "-X github.com/zricethezav/gitleaks/v8/version.Version=${GITLEAKS_VERSION}"
-RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build,sharing=locked \
     compila-go aquasecurity/trivy "${TRIVY_VERSION}" "${TRIVY_COMMIT}" ./cmd/trivy \
       "-X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION}"
 
