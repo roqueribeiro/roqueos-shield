@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 RAIZ = Path(__file__).resolve().parents[2]
-GABARITO = "tests/regua/"
+GABARITO = "tests/regua/repo_sintetico/iac/"
 EXCECOES: list[dict[str, object]] = yaml.safe_load(
     (RAIZ / ".roqueos-shield/excecoes.yml").read_text(encoding="utf-8")
 )
@@ -62,7 +62,7 @@ def test_iac_so_existe_no_gabarito() -> None:
     for a in FORA_DO_GABARITO:
         if a.endswith((".yml", ".yaml")):
             texto = (RAIZ / a).read_text(encoding="utf-8")
-            if re.search(r"^(kind|AWSTemplateFormatVersion):", texto, re.M):
+            if re.search(r"""^[ \t]*["']?(kind|AWSTemplateFormatVersion)["']?\s*:""", texto, re.M):
                 iac.append(a)
     assert iac == [], "IaC de verdade: as exceções AWS/KSV sem `arquivo` a esconderiam"
 

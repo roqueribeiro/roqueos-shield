@@ -168,7 +168,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           python -m venv /tmp/checkov-venv
-          /tmp/checkov-venv/bin/pip install --quiet "checkov==3.3.15"
+          sh docker/images/orchestrator/checkov.sh /tmp/checkov-venv/bin/python
           mkdir -p /tmp/scanners-bin && ln -sf /tmp/checkov-venv/bin/checkov /tmp/scanners-bin/checkov
           echo "/tmp/scanners-bin" >> "$GITHUB_PATH"
       - name: e2e de efetividade
@@ -199,7 +199,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
           python -m venv /tmp/checkov-venv
-          /tmp/checkov-venv/bin/pip install --quiet "checkov==3.3.15"
+          sh docker/images/orchestrator/checkov.sh /tmp/checkov-venv/bin/python
           mkdir -p /tmp/scanners-bin /tmp/gl
           ln -sf /tmp/checkov-venv/bin/checkov /tmp/scanners-bin/checkov
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"

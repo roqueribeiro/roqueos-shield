@@ -241,9 +241,10 @@ RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
 # O health() do adapter pegou isso e reportou como cobertura incompleta em vez de
 # zero achados — o contrato do silencio funcionando. Mas vetor de IaC nao
 # verificado num repo cheio de Dockerfile e compose e um buraco de verdade.
+COPY docker/images/orchestrator/checkov.sh /tmp/checkov.sh
 RUN set -eux; \
     python -m venv /opt/checkov-venv; \
-    /opt/checkov-venv/bin/pip install --no-cache-dir --quiet "checkov==3.3.15"; \
+    sh /tmp/checkov.sh /opt/checkov-venv/bin/python; \
     ln -sf /opt/checkov-venv/bin/checkov /usr/local/bin/checkov; \
     # Instalado nao e o mesmo que executa: 3.0.34 tambem "instalava".
     checkov --version; \

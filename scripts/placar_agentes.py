@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -359,6 +360,8 @@ def comando_hermes(
 ) -> list[str]:
     """argv do ``docker exec``. A chave vai por ``-e NOME`` (o docker copia do ambiente do
     host) e é expandida DENTRO do container, para não aparecer no ``ps`` do host."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", key_env):
+        raise PlacarError("nome de variável de ambiente inválido")
     interno = (
         'exec hermes chat -q "$PLACAR_OBJETIVO" --provider custom '
         '--base-url "$PLACAR_LLM_BASE" --model "$PLACAR_LLM_MODEL" '

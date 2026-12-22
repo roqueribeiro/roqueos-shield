@@ -328,3 +328,11 @@ def test_tabela_mostra_coluna_de_pontos() -> None:
     assert "Pontos (dificuldade)" in md
     assert "| hermes | sim | 2 de 100 |" in md
     assert "| 7 |" in md
+
+
+@pytest.mark.parametrize("nome", ["", "1VAR", "COM ESPACO", "CHAVE-TESTE", "VAR\n", "X=Y"])
+def test_rejeita_nome_de_variavel_invalido(nome: str) -> None:
+    with pytest.raises(placar.PlacarError, match="nome de variável"):
+        placar.comando_hermes(
+            container="teste", objetivo="teste", base_url="", modelo="", key_env=nome, max_turns=1
+        )
