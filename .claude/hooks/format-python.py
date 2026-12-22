@@ -34,15 +34,22 @@ def main() -> None:
     if not shutil.which("ruff"):
         sys.exit(0)
 
-    # ruff format + autofix safe
-    for args in (
-        ["ruff", "format", str(p)],
-        ["ruff", "check", "--fix", "--quiet", str(p)],
-    ):
-        try:
-            subprocess.run(args, capture_output=True, timeout=15, check=False)
-        except (subprocess.TimeoutExpired, OSError):
-            pass
+    # O nome pode começar por hífen. Nunca o interprete como opção do Ruff.
+    try:
+        subprocess.run(
+            ["ruff", "format", "--", str(p)], capture_output=True, timeout=15, check=False
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        pass
+    try:
+        subprocess.run(
+            ["ruff", "check", "--fix", "--quiet", "--", str(p)],
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        pass
 
     sys.exit(0)
 
