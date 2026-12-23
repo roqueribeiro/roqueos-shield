@@ -90,96 +90,95 @@
   motivo: argumentos de medição revisados, sem entrada da API
   validade: 2027-06-30
 
-# 2. Defeitos plantados em tests/regua/repo_sintetico, o gabarito que prova que os scanners
-#    acham. A esteira não lê o caminho dos achados do Trivy, então estas não levam `arquivo`
-#    e valem para o repo todo: a catraca reprova IaC fora do gabarito e Dockerfile como root.
+# 2. Somente o arquivo sintético indicado pode corresponder à regra do Trivy.
+# Caminho ausente ou arquivo diferente bloqueia a entrega.
 
 - regra: AWS-0026
-  gabarito: tests/regua/repo_sintetico/iac/ebs_sem_cifra.tf
+  arquivo: tests/regua/repo_sintetico/iac/ebs_sem_cifra.tf
   digest: 9ca90dce9e5505048ecae9eca0392bf2d353b31b34ba779de34ef26badf0a5bf
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0080
-  gabarito: tests/regua/repo_sintetico/iac/rds_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/rds_publico.tf
   digest: 20403a3204507a31547bd4c2da2cd894c39bc1f2e6b7f8976f46741b20f4a3bf
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0086
-  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/s3_publico.tf
   digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0087
-  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/s3_publico.tf
   digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0091
-  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/s3_publico.tf
   digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0092
-  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/s3_publico.tf
   digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0093
-  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/s3_publico.tf
   digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0107
-  gabarito: tests/regua/repo_sintetico/iac/sg_ssh_aberto.tf
+  arquivo: tests/regua/repo_sintetico/iac/sg_ssh_aberto.tf
   digest: 4191df7a57ebea1a0d87047117d0e0d5e296c3790c0bdddcbfb33aa3453fcd6b
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0132
-  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/s3_publico.tf
   digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0180
-  gabarito: tests/regua/repo_sintetico/iac/rds_publico.tf
+  arquivo: tests/regua/repo_sintetico/iac/rds_publico.tf
   digest: 20403a3204507a31547bd4c2da2cd894c39bc1f2e6b7f8976f46741b20f4a3bf
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: DS-0002
-  gabarito: tests/regua/repo_sintetico/iac/docker/Dockerfile
+  arquivo: tests/regua/repo_sintetico/iac/docker/Dockerfile
   digest: 5210e4fe487997218c401107e33303c08283a05f781272cd0bcb4ae580e2d02b
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0009
-  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  arquivo: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
   digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0014
-  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  arquivo: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
   digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0017
-  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  arquivo: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
   digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0118
-  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  arquivo: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
   digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30

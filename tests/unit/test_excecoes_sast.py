@@ -1,7 +1,7 @@
 """Catraca das exceções do SAST da esteira (`.roqueos-shield/excecoes.yml`).
 
-A esteira não lê o caminho dos achados do Trivy, então as exceções de IaC valem para o repo
-todo. Sem esta catraca, um bucket público de verdade passaria pela exceção do gabarito.
+Cada exceção exige um caminho literal e o conteúdo revisado. A proteção
+do gabarito impede que IaC real seja incluída no projeto por engano.
 """
 
 from __future__ import annotations
@@ -47,9 +47,11 @@ def test_toda_excecao_tem_regra_motivo_e_validade() -> None:
         assert re.fullmatch(r"\d{4}-\d\d-\d\d", str(e.get("validade"))), e
 
 
-def test_excecao_sem_arquivo_so_para_iac() -> None:
-    soltas = [str(e["regra"]) for e in EXCECOES if not e.get("arquivo")]
-    assert all(re.fullmatch(r"(AWS|KSV|DS)-\d{4}", r) for r in soltas), soltas
+def test_excecao_exige_arquivo_e_iac_so_no_gabarito() -> None:
+    for e in EXCECOES:
+        assert e.get("arquivo"), e
+        if re.fullmatch(r"(AWS|KSV|DS)-\d{4}", str(e["regra"])):
+            assert str(e["arquivo"]).startswith(GABARITO)
 
 
 def test_excecao_aponta_para_arquivo_exato_que_existe() -> None:
@@ -79,13 +81,11 @@ def test_dockerfile_de_verdade_nao_termina_como_root() -> None:
 def test_excecoes_vinculadas_ao_conteudo_revisado() -> None:
     vistos = set()
     for e in EXCECOES:
-        nome = str(e.get("arquivo") or e["gabarito"])
+        nome = str(e["arquivo"])
         par = (str(e["regra"]), nome)
         assert par not in vistos, par
         vistos.add(par)
         assert not re.search(r"[*?\[\]]", nome)
-        if not e.get("arquivo"):
-            assert nome.startswith(GABARITO)
         caminho = RAIZ / nome
         assert caminho.resolve().relative_to(RAIZ).as_posix() == nome
         assert hashlib.sha256(caminho.read_bytes()).hexdigest() == e["digest"], (
