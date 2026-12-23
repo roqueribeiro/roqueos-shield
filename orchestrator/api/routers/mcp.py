@@ -46,10 +46,10 @@ async def mcp_http(request: Request, _p: PrincipalDep) -> Response:
         k: v for k, v in request.headers.items() if k.lower() in ("x-api-token", "authorization")
     }
     interno = httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://interno", headers=cabecalhos
+        transport=httpx.ASGITransport(app=app), base_url="https://interno", headers=cabecalhos
     )
     async with interno:
-        api = ApiHttp(Config("http://interno", cabecalhos.get("x-api-token", "")), interno)
+        api = ApiHttp(Config("https://interno", cabecalhos.get("x-api-token", "")), interno)
         if "x-api-token" not in cabecalhos:
             api.http.headers.pop("X-API-Token", None)
         resp: dict[str, Any] | None = await Servidor(
