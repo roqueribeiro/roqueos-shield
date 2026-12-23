@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
+import sys
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -28,11 +28,13 @@ from orchestrator.domain.schemas import (
 log = structlog.get_logger(__name__)
 
 
-# O padrão do dnstwist é CPUs + 4 threads, até 32. Medido em 22/12/2026 contra um DNS de
-# 20 ms: 22 threads dão 1042 consultas por segundo, e 4 dão 180, com as mesmas consultas.
-# Rajada desse tamanho satura o resolvedor da rede do cliente, que passa a responder
-# SERVFAIL para todo mundo, inclusive para o próprio scan.
+# O padrão do dnstwist é CPUs + 4 threads, até 32. Quem segura o DNS da rede do cliente é
+# o teto por segundo do `_dnstwist_ritmo`; aqui é só para não abrir thread que ficaria na
+# fila dele.
 _THREADS = 4
+
+# Por arquivo e com `-P`: a pasta dos adapters não entra no `sys.path` do dnstwist.
+_COMANDO = (sys.executable, "-P", str(Path(__file__).with_name("_dnstwist_ritmo.py")))
 
 _SERVFAIL = "!ServFail"
 _REGISTROS = ("dns_ns", "dns_a", "dns_aaaa", "dns_mx")
@@ -76,15 +78,14 @@ def _lacunas(items: list[dict[str, Any]]) -> list[str]:
 class DnstwistAdapter:
     name = "dnstwist"
 
-    def __init__(self, bin_path: str | None = None) -> None:
-        self.bin = bin_path or shutil.which("dnstwist") or "dnstwist"
+    def __init__(self) -> None:
         self._tasks: dict[str, asyncio.Task[tuple[int, str]]] = {}
         self._outs: dict[str, Path] = {}
 
     async def health(self) -> bool:
         try:
             p = await asyncio.create_subprocess_exec(
-                self.bin,
+                *_COMANDO,
                 "--version",
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
@@ -100,7 +101,7 @@ class DnstwistAdapter:
 
         out_path = Path(tempfile.mkdtemp(prefix="cai-dnstwist-")) / "out.json"
         cmd = [
-            self.bin,
+            *_COMANDO,
             "--format",
             "json",
             "--registered",  # só retornar permutações registradas

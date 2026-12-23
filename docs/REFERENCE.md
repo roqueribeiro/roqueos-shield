@@ -382,7 +382,7 @@ There are **15** adapters in `orchestrator/adapters/`. A regular scan (`POST /sc
 | `greenbone` | scan | host, domain | needs an external Greenbone (`docker/compose.greenbone.yml`) |
 | `github_exposure` | exposure | n/a | needs `GITHUB_TOKEN` and dorks |
 | `dnstwist` | exposure | n/a | yes |
-| `shodan` | exposure | n/a | needs `SHODAN_API_KEY` |
+| `shodan` | exposure | n/a | needs `SHODAN_API_KEY`, from a plan that includes search |
 | `subdomain_takeover` | exposure | n/a | yes, `subfinder` and `httpx` ship in the image since 0.7.24 |
 | `censys` | none | n/a | adapter only |
 | `kube_bench` | none | n/a | adapter only |

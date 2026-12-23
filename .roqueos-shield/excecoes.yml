@@ -1,6 +1,7 @@
 # Exceções do SAST da esteira (formato em roqueos-ecosystem/esteira/README.md).
 # Aprovadas pelo Roque em 22/12/2026, depois de ler cada ponto. Exceção vencida volta a
 # reprovar sozinha. A catraca que limita o alcance delas: tests/unit/test_excecoes_sast.py.
+# A do dnstwist_adapter.py foi renovada pelo Roque em 23/12/2026, com o limitador de DNS.
 #
 # 1. Regras "audit" de subprocesso: avisam toda chamada com argumento não literal. Aqui o
 #    argv é sempre lista, sem shell, e o alvo que começa com "-" é recusado antes
@@ -14,7 +15,7 @@
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/dnstwist_adapter.py
-  digest: f063ab8fa587dd89a7910e65bcbc365f2b41217b131ea24a279735649d195f97
+  digest: 62a60f47993852930f0857b86c4436653af2f3c1b5a67207bc519ffffa2191b7
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 

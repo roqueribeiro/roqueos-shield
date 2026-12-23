@@ -1,6 +1,6 @@
 [project]
 name = "cai-orchestrator"
-version = "0.7.28"
+version = "0.7.29"
 description = "Continuous AI Security — vulnerability scanning + AI triage + AI Fix Bundle for AI patchers"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -215,11 +215,15 @@ warn_unreachable = true
 
 # Libs sem stub nem py.typed. Só elas ignoram import ausente; o resto do código é
 # checado contra os tipos reais. censys, openinference e weasyprint são extras
-# opcionais (podem nem estar instalados); shodan e authlib não publicam tipos.
+# opcionais (podem nem estar instalados); shodan e authlib não publicam tipos. dnstwist e
+# dnspython só existem na imagem.
 [[tool.mypy.overrides]]
 module = [
     "shodan",
     "shodan.*",
+    "dnstwist",
+    "dns",
+    "dns.*",
     "censys",
     "censys.*",
     "openinference",

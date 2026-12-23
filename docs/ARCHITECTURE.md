@@ -192,7 +192,7 @@ Then the API answers `202`, `arq` enqueues `run_scan_job` (job id `scan-<uuid>`)
 
 **The gate** (`GET /scans/{id}/gate`) turns a finished scan into a verdict for CI or an agent: `aprovado`, `reprovado`, `nao_medido` (incomplete or unknown coverage, never approved) or `em_andamento`. By default only a finding absent from the baseline (the latest earlier `done` scan of the same target with complete coverage) at or above `fail_on` fails it, so a repository's existing debt does not make the gate fail on day one. Findings whose status is signed off (`false_positive`, `risk_accepted`, `wont_fix`, `resolved`) are left out.
 
-**The exposure scan** (`POST /exposure/scan`, `jobs/exposure.py`) is a separate, read-only pipeline over public data: GitHub dorks, then `gitleaks` and `trufflehog` on the top repositories found, `dnstwist` and `subdomain_takeover` on each domain, `shodan` when there is a key. Each vector that does not run goes to `scanners_skipped`, the same contract.
+**The exposure scan** (`POST /exposure/scan`, `jobs/exposure.py`) is a separate, read-only pipeline over public data: GitHub dorks, then `gitleaks` and `trufflehog` on the top repositories found, `shodan` when there is a key (`hostname:` for the domains, plus `org:` when the company has a name of its own), `subdomain_takeover` on each domain, and `dnstwist` last. `dnstwist` is what queries DNS the most: it goes through `adapters/_dnstwist_ritmo.py`, which caps it at 40 queries per second (about 100 seconds per domain), and it starts only after the AI triage of everything else, so a slow resolver cannot take the other vectors down. Its own findings are triaged right after. Each vector that does not run goes to `scanners_skipped`, the same contract.
 
 ## 7. AI triage and the scrubber
 

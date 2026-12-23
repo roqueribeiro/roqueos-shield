@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.29] - 2026-12-23
+
+### Fixed
+
+- **O `dnstwist` não derruba mais o DNS dos outros scanners no perfil Exposição.** Ele limitava threads, não ritmo: com um DNS rápido passava do que a rede aguenta, e o resolvedor recusava tudo por mais de 20 segundos. O Shodan, a busca de subdomínios e a triagem por IA falhavam nessa janela. Agora são no máximo 40 consultas por segundo, e o `dnstwist` roda por último, depois da triagem do resto; os achados dele são triados em seguida. A parte dele leva cerca de 100 segundos por domínio.
+- **O Shodan procura o domínio, não uma organização com o nome do domínio.** A busca era `org:"exemplo.com.br"`, que dá zero para qualquer alvo e parecia um resultado limpo. Agora é `hostname:exemplo.com.br`, mais `org:"Nome"` quando a empresa tem nome próprio.
+- **O `shodan` pulado diz o motivo certo**: chave ausente, chave recusada, Shodan sem resposta ou plano sem busca. O plano gratuito aceita a chave e recusa a busca.
+
 ## [0.7.28] - 2026-12-23
 
 - A CLI e o MCP exigem HTTPS para servidores remotos. HTTP continua disponível em localhost, 127.0.0.1 e ::1. Configuração gravada atomicamente e segredos locais protegidos contra links.
