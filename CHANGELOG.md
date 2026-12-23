@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.29] - 2026-12-23
+
 ### Fixed
 
 - **O `dnstwist` não derruba mais o DNS dos outros scanners no perfil Exposição.** Ele limitava threads, não ritmo: com um DNS rápido passava do que a rede aguenta, e o resolvedor recusava tudo por mais de 20 segundos. O Shodan, a busca de subdomínios e a triagem por IA falhavam nessa janela. Agora são no máximo 40 consultas por segundo, e o `dnstwist` roda por último, depois da triagem do resto; os achados dele são triados em seguida. A parte dele leva cerca de 100 segundos por domínio.
