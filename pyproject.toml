@@ -38,7 +38,7 @@ dependencies = [
     # posicional: toda requisição estourava TypeError (CI de 04/12/2026, job da tela
     # standalone, que instala sem lock). O piso 1.45.2 cobre as CVEs dos cabeçalhos.
     # Revisar quando um dos dois corrigir.
-    "opentelemetry-api>=1.45.2,<1.46",
+    "opentelemetry-api>=1.45.2,<1.47",
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.9.0",
     "pydantic-settings>=2.6.0",
