@@ -4,76 +4,90 @@
 #
 # 1. Regras "audit" de subprocesso: avisam toda chamada com argumento não literal. Aqui o
 #    argv é sempre lista, sem shell, e o alvo que começa com "-" é recusado antes
-#    (domain/target_validator.py). Uma entrada por arquivo: arquivo novo reprova.
+#    (domain/target_validator.py). Uma entrada por arquivo: arquivo novo ou conteúdo alterado exige nova revisão pelo digest SHA-256.
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/checkov_adapter.py
+  digest: 71d8b078be8e4fd04bf6f101bc7b7a8e73bb0b283d7a9f4740970c440e03d979
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/dnstwist_adapter.py
+  digest: f063ab8fa587dd89a7910e65bcbc365f2b41217b131ea24a279735649d195f97
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/gitleaks_adapter.py
+  digest: d007a55d65686b180f1e0e9a769059f07b6479db44d3177a76c3544425e58d2f
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/kube_bench_adapter.py
+  digest: 91543530fc8d606040fbf83a8c945f0e3234e5b8c93c6e461f046d5c289f8311
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/nmap_adapter.py
+  digest: ff205bb7790138dac325b2abac4cdd2efc055137a709f502b0cd3a31c0673e50
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/nuclei_adapter.py
+  digest: 4c0e794bc05fd583f7a3f5d785d89dcec8612dc7e329b19e9137112fe57435eb
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/trivy_adapter.py
+  digest: 8ba5f90cc160cccf278d3dea03f1069f9962e729492208c27f62959c31ae87c8
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/adapters/trufflehog_adapter.py
+  digest: 67607cfc0a633d650c81dcafd092c4ee30fe19b3944dc682d2fa6392bbbec76e
   motivo: argv em lista, sem shell, e alvo validado antes de chegar ao adapter
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/ai/agentic/executor.py
+  digest: a5b48a09f54413e4c2af09c87431fcaa387890d064bf1d157979396df05ceceb
   motivo: argv em lista, sem shell, já conferido pela política de comando do executor
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
   arquivo: orchestrator/standalone/supervisor.py
+  digest: e9cb65b53756b8db3ed0ca7d982367c407c3792cd5d9476431d725a25a97d2af
   motivo: argv fixo dos serviços do container único, sem entrada de usuário
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
   arquivo: docker/images/kali-toolbox/runner.py
-  motivo: sh -c de propósito para expandir a chave dentro do processo, só entram inteiros convertidos por int()
+  digest: 683c8653d4f52d74e4f4f1af4da0772838e8731227a3ff30882cd4c45f5888a5
+  motivo: o orquestrador recusa chaves privadas, valores textuais são citados e os limites convertidos em inteiros
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
   arquivo: orchestrator/domain/codigo.py
+  digest: 5525f3dd4399bf5c1b4013ae1002066500126037ab8acdae11d0c61ae350167d
   motivo: argv em lista, sem shell, com o git isolado do ambiente
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
   arquivo: scripts/placar_agentes.py
-  motivo: argv em lista, script de medição que só o mantenedor roda
+  digest: 839e6471caadec235842a2cdf68d26477e99baf6d4d1cbdd95be6b01592e3b19
+  motivo: argumentos de medição revisados, sem entrada da API
   validade: 2027-06-30
 
 - regra: opt.semgrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
   arquivo: scripts/regua.py
-  motivo: argv em lista, script de medição que só o mantenedor roda
+  digest: 33cfa39c2d3fe16e19a4d7b5a3f2de2ab3c6fc23094e1a0e4c5511b85ae08663
+  motivo: argumentos de medição revisados, sem entrada da API
   validade: 2027-06-30
 
 # 2. Defeitos plantados em tests/regua/repo_sintetico, o gabarito que prova que os scanners
@@ -81,61 +95,91 @@
 #    e valem para o repo todo: a catraca reprova IaC fora do gabarito e Dockerfile como root.
 
 - regra: AWS-0026
+  gabarito: tests/regua/repo_sintetico/iac/ebs_sem_cifra.tf
+  digest: 9ca90dce9e5505048ecae9eca0392bf2d353b31b34ba779de34ef26badf0a5bf
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0080
+  gabarito: tests/regua/repo_sintetico/iac/rds_publico.tf
+  digest: 20403a3204507a31547bd4c2da2cd894c39bc1f2e6b7f8976f46741b20f4a3bf
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0086
+  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0087
+  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0091
+  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0092
+  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0093
+  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0107
+  gabarito: tests/regua/repo_sintetico/iac/sg_ssh_aberto.tf
+  digest: 4191df7a57ebea1a0d87047117d0e0d5e296c3790c0bdddcbfb33aa3453fcd6b
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0132
+  gabarito: tests/regua/repo_sintetico/iac/s3_publico.tf
+  digest: 2f15faf035a1a1fa4ee724191c2f6af21edc20d7f8dd37da00a6c9ad2ab1198f
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: AWS-0180
+  gabarito: tests/regua/repo_sintetico/iac/rds_publico.tf
+  digest: 20403a3204507a31547bd4c2da2cd894c39bc1f2e6b7f8976f46741b20f4a3bf
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: DS-0002
+  gabarito: tests/regua/repo_sintetico/iac/docker/Dockerfile
+  digest: 5210e4fe487997218c401107e33303c08283a05f781272cd0bcb4ae580e2d02b
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0009
+  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0014
+  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0017
+  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30
 
 - regra: KSV-0118
+  gabarito: tests/regua/repo_sintetico/iac/k8s/pod_privilegiado.yaml
+  digest: 3c94aaf961f382c34aaa70bcd3559e2aff6620f59b87d0b933ad3f688f7d74df
   motivo: defeito plantado no gabarito tests/regua/repo_sintetico/iac, nunca aplicado
   validade: 2027-06-30

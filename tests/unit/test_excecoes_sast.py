@@ -6,6 +6,7 @@ todo. Sem esta catraca, um bucket público de verdade passaria pela exceção do
 
 from __future__ import annotations
 
+import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -73,3 +74,20 @@ def test_dockerfile_de_verdade_nao_termina_como_root() -> None:
     for a in dockerfiles:
         usuarios = re.findall(r"^USER\s+(\S+)", (RAIZ / a).read_text(encoding="utf-8"), re.M)
         assert usuarios and usuarios[-1].split(":")[0] not in ("root", "0"), a
+
+
+def test_excecoes_vinculadas_ao_conteudo_revisado() -> None:
+    vistos = set()
+    for e in EXCECOES:
+        nome = str(e.get("arquivo") or e["gabarito"])
+        par = (str(e["regra"]), nome)
+        assert par not in vistos, par
+        vistos.add(par)
+        assert not re.search(r"[*?\[\]]", nome)
+        if not e.get("arquivo"):
+            assert nome.startswith(GABARITO)
+        caminho = RAIZ / nome
+        assert caminho.resolve().relative_to(RAIZ).as_posix() == nome
+        assert hashlib.sha256(caminho.read_bytes()).hexdigest() == e["digest"], (
+            f"{nome} mudou, revise a exceção {par[0]}"
+        )

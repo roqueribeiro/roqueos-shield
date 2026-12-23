@@ -172,7 +172,7 @@ async def test_launcher_manda_o_numero_ao_runner(monkeypatch: pytest.MonkeyPatch
             titulo="t",
             base_url="http://m/v1",
             model="m",
-            api_key="k",
+            api_key="lm-studio",
             max_turns=8,
             asset_type="host",
             publicar=_nada,

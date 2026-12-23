@@ -417,6 +417,9 @@ def _finding_to_vuln(row: FindingRow) -> dict[str, Any]:
 
     target_obj = payload.get("target") or {}
     target_value = target_obj.get("value") or row.title
+    if row.source_tool == "trivy" and target_obj.get("asset_type") == "repo":
+        # Trivy IaC identifica um arquivo. Não trate o nome como imagem.
+        location_kind = "repo_path"
 
     # evidence — passa pelo scrubber antes de servir
     evidence_list = payload.get("evidence") or []

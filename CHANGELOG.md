@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.27] - 2026-12-23
+
+### Security
+
+- O Git temporário dos envios e da régua recebe um ambiente mínimo, sem configuração global ou índice herdado.
+- O orquestrador recusa chaves reais para o operador que usa argumentos de processo. O operador requer um modelo local sem autenticação.
+- O relatório identifica o arquivo dos achados de configuração do Trivy para permitir exceções restritas ao gabarito.
+
 ### Fixed
 
 - **O `github_exposure` pulado diz o motivo certo.** Token vencido e GitHub fora do ar também apareciam como "GITHUB_TOKEN ausente", o que mandava configurar um token que já existia. Agora o relatório separa os três: token ausente, token recusado (inválido ou vencido) e GitHub que não respondeu.

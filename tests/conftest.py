@@ -19,13 +19,11 @@ from pathlib import Path
 
 import pytest
 
-from orchestrator.domain.codigo import _ambiente_git_isolado
-
 # A suíte também roda dentro de um hook do git (o pre-push do roqueos-gate), e lá o ambiente
 # traz GIT_DIR, GIT_INDEX_FILE e companhia do repositório de quem dá push: todo `git` que um
 # teste chamasse (montar um repositório de exemplo, ler o log da fotografia) agiria nele. Em
 # 21/12/2026 isso fez commits de teste na branch de quem empurrava. A suíte começa sem elas.
-for _variavel in set(os.environ) - set(_ambiente_git_isolado()):
+for _variavel in [k for k in os.environ if k.startswith("GIT_")]:
     del os.environ[_variavel]
 
 

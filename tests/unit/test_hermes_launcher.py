@@ -133,7 +133,7 @@ async def _rodar(
             titulo="pong",
             base_url="http://host.docker.internal:1234/v1",
             model="qwen3.6-35b-a3b-abliterated",
-            api_key="segredo",
+            api_key=kw.pop("api_key", "lm-studio"),
             max_turns=8,
             asset_type="host",
             publicar=pub,
@@ -332,3 +332,13 @@ def test_runner_colher_zumbis_nunca_levanta() -> None:
     r = _carregar_runner()
     # Fora de um container (sem /proc ou sem órfão nosso) não colhe nada e não levanta.
     assert r.colher_zumbis(set()) >= 0
+
+
+async def test_chave_privada_nao_chega_ao_operador(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "LAB_ONLY", True)
+    monkeypatch.setattr(settings, "TARGET_ALLOWLIST", "juice-shop")
+    registro: dict[str, Any] = {}
+    with pytest.raises(RunnerIndisponivel, match="chaves de API") as erro:
+        await _rodar(batches=[], registro=registro, api_key="segredo")
+    assert "segredo" not in str(erro.value)
+    assert registro == {"publicados": []}

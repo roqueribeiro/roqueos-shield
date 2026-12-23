@@ -110,6 +110,8 @@ def desembrulhar(destino: Path) -> None:
 def montar_repo(destino: Path) -> Path:
     """Copia o fixture, gera os segredos e faz UM commit: o gitleaks clona e varre o
     histórico, então um `git init` vazio mediria zero e pareceria limpo."""
+    from orchestrator.domain.codigo import ambiente_git_isolado
+
     shutil.copytree(FIXTURE, destino)
     desembrulhar(destino)
     for rel, conteudo in _segredos_de_teste().items():
@@ -125,9 +127,13 @@ def montar_repo(destino: Path) -> Path:
         "-c",
         "commit.gpgsign=false",
     ]
-    subprocess.run([*git, "init", "-q", str(destino)], check=True)
-    subprocess.run([*git, "-C", str(destino), "add", "-A"], check=True)
-    subprocess.run([*git, "-C", str(destino), "commit", "-q", "-m", "gabarito"], check=True)
+    subprocess.run([*git, "init", "-q", str(destino)], env=ambiente_git_isolado(), check=True)
+    subprocess.run([*git, "-C", str(destino), "add", "-A"], env=ambiente_git_isolado(), check=True)
+    subprocess.run(
+        [*git, "-C", str(destino), "commit", "-q", "-m", "gabarito"],
+        env=ambiente_git_isolado(),
+        check=True,
+    )
     return destino
 
 
@@ -272,14 +278,25 @@ BENCHMARKS: dict[str, dict[str, str]] = {
 
 
 def _baixar_benchmark(nome: str, destino: Path) -> Path:
+    from orchestrator.domain.codigo import ambiente_git_isolado
+
     b = BENCHMARKS[nome]
-    subprocess.run(["git", "init", "-q", str(destino)], check=True)
-    subprocess.run(["git", "-C", str(destino), "remote", "add", "origin", b["repo"]], check=True)
+    subprocess.run(["git", "init", "-q", str(destino)], env=ambiente_git_isolado(), check=True)
     subprocess.run(
-        ["git", "-C", str(destino), "fetch", "-q", "--depth", "1", "origin", b["commit"]],
+        ["git", "-C", str(destino), "remote", "add", "origin", b["repo"]],
+        env=ambiente_git_isolado(),
         check=True,
     )
-    subprocess.run(["git", "-C", str(destino), "checkout", "-q", "FETCH_HEAD"], check=True)
+    subprocess.run(
+        ["git", "-C", str(destino), "fetch", "-q", "--depth", "1", "origin", b["commit"]],
+        env=ambiente_git_isolado(),
+        check=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(destino), "checkout", "-q", "FETCH_HEAD"],
+        env=ambiente_git_isolado(),
+        check=True,
+    )
     return destino
 
 
