@@ -20,7 +20,11 @@ from uuid import uuid4
 
 import structlog
 from github import Github
-from github.GithubException import GithubException, RateLimitExceededException
+from github.GithubException import (
+    BadCredentialsException,
+    GithubException,
+    RateLimitExceededException,
+)
 
 from orchestrator.adapters.base import ScanIntegrityError
 from orchestrator.domain.schemas import (
@@ -50,6 +54,9 @@ class GitHubExposureAdapter:
     def __init__(self, token: str | None = None) -> None:
         self.token = token or os.environ.get("GITHUB_TOKEN", "")
         self._client: Github | None = None
+        #: Por que o último `health()` deu False. Vai para o relatório: sem token, token
+        #: recusado e GitHub fora do ar pedem consertos diferentes.
+        self.motivo_indisponivel = ""
         self._scans: dict[str, dict[str, Any]] = {}
 
     def _gh(self) -> Github:
@@ -60,7 +67,9 @@ class GitHubExposureAdapter:
         return self._client
 
     async def health(self) -> bool:
+        self.motivo_indisponivel = ""
         if not self.token:
+            self.motivo_indisponivel = "GITHUB_TOKEN ausente"
             return False
         try:
             user = self._gh().get_user()
@@ -72,6 +81,11 @@ class GitHubExposureAdapter:
             # o health LEVANTAVA — e no `run_exposure_scan` a chamada não está dentro
             # de try, então o pipeline OSINT inteiro morria. O contrato do
             # `ScannerAdapter` é explícito: health() SEMPRE devolve bool, nunca lança.
+            if isinstance(e, BadCredentialsException):
+                self.motivo_indisponivel = "o GitHub recusou o GITHUB_TOKEN (inválido ou vencido)"
+            else:
+                # Só a classe: o texto do erro pode trazer a URL ou o corpo da resposta.
+                self.motivo_indisponivel = f"o GitHub não respondeu ({e.__class__.__name__})"
             log.warning("github.health_failed", error=str(e))
             return False
 

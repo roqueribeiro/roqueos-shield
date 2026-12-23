@@ -330,6 +330,42 @@ async def test_github_rate_limit_declara_dorks_nao_consultadas(monkeypatch) -> N
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("caso", ["sem_token", "recusado", "fora_do_ar", "ok"])
+async def test_github_health_diz_por_que_nao_rodou(monkeypatch, caso) -> None:
+    from types import SimpleNamespace
+
+    from github.GithubException import BadCredentialsException
+
+    from orchestrator.adapters import github_exposure_adapter as mod
+
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    ad = mod.GitHubExposureAdapter(token="" if caso == "sem_token" else _falsa())
+    erro = {
+        "recusado": BadCredentialsException(401, {"message": "Bad credentials"}, {}),
+        "fora_do_ar": ConnectionError("https://api.github.com/corpo-do-erro"),
+    }.get(caso)
+
+    class _Gh:
+        def get_user(self):
+            if erro:
+                raise erro
+            return SimpleNamespace(login="x")
+
+    monkeypatch.setattr(ad, "_gh", lambda: _Gh())
+    assert await ad.health() is (caso == "ok")
+    motivo = ad.motivo_indisponivel
+    assert (
+        motivo
+        == {
+            "sem_token": "GITHUB_TOKEN ausente",
+            "recusado": "o GitHub recusou o GITHUB_TOKEN (inválido ou vencido)",
+            "fora_do_ar": "o GitHub não respondeu (ConnectionError)",
+            "ok": "",
+        }[caso]
+    )
+
+
+@pytest.mark.asyncio
 async def test_github_rate_limit_na_primeira_dork_reprova(monkeypatch) -> None:
     from github.GithubException import RateLimitExceededException
 
