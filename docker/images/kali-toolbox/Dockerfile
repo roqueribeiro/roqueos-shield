@@ -1,4 +1,4 @@
-FROM kalilinux/kali-rolling:latest
+FROM kalilinux/kali-rolling@sha256:cfd1eff8ffa42665ba7f0d3aa34669f9d9e76cecddc8b01ab0c1117c8f6c6a30
 
 # Update + ferramentas Kali essenciais para nossos adapters.
 # Mantemos enxuto: NÃO usamos kali-linux-large (vai a >12GB).

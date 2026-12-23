@@ -130,7 +130,11 @@ def login(
 ) -> None:
     """Guarda o endereço e o token (crie o token na tela, em Usuários, ou em POST /users)."""
     tok = token or getpass.getpass("Token: ")
-    cfg = apimod.Config(server.rstrip("/"), tok.strip())
+    try:
+        cfg = apimod.Config(server.rstrip("/"), tok.strip())
+    except apimod.SemConfig as e:
+        err.print(str(e))
+        raise typer.Exit(Saida.USO) from e
     eu = _chamar(apimod.Api(cfg).get, "/auth/session")
     arq = apimod.salvar(cfg)
     out.print(f"ok: {eu.get('email')} ({eu.get('role')}) em {cfg.servidor}. Configuração em {arq}")
@@ -518,9 +522,13 @@ def mcp(
     """Servidor MCP por stdio, para Claude Desktop, Claude Code ou Cursor."""
     from orchestrator.cliente.mcp_stdio import rodar
 
-    cfg = apimod.carregar()
-    if server:
-        cfg = apimod.Config(server.rstrip("/"), cfg.token)
+    try:
+        cfg = apimod.carregar()
+        if server:
+            cfg = apimod.Config(server.rstrip("/"), cfg.token)
+    except apimod.SemConfig as e:
+        err.print(str(e))
+        raise typer.Exit(Saida.USO) from e
     rodar(cfg)
 
 

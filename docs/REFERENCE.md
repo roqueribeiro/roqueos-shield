@@ -82,6 +82,8 @@ Where it gets the server and the token, in this order:
 2. The file that `roqueshield login` writes: `$XDG_CONFIG_HOME/roqueshield/config.json`, or `~/.config/roqueshield/config.json` (file 0600, folder 0700).
 3. Inside the standalone container, with neither of the above: `http://127.0.0.1:$PORT` with the `APP_TOKEN` from `$DATA_DIR/secrets/APP_TOKEN` (or from the `APP_TOKEN` variable). That is why `docker exec roqueshield roqueshield status` works with no setup.
 
+The CLI and stdio MCP require HTTPS for remote servers. HTTP is restricted to localhost, 127.0.0.1 and ::1. Each input list on POST /exposure/scan accepts up to 100 entries.
+
 Without any of them it exits 2 with `sem servidor ou token: rode roqueshield login --server URL, ou defina ROQUESHIELD_URL e ROQUESHIELD_TOKEN` (no server or token). The token is never printed.
 
 | Command | What it does | Permission it needs |

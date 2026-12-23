@@ -349,35 +349,35 @@
   resolved "https://registry.yarnpkg.com/@inquirer/figures/-/figures-1.0.15.tgz#dbb49ed80df11df74268023b496ac5d9acd22b3a"
   integrity sha512-t2IEY+unGHOzAaVM5Xx6DEWKeXlDDcNPeDyUpsRc6CUhBfU3VQOEl+Vssh7VNp1dR8MdUJBWhuObjXCsVpjN5g==
 
-"@intlify/core-base@11.4.19":
-  version "11.4.19"
-  resolved "https://registry.yarnpkg.com/@intlify/core-base/-/core-base-11.4.19.tgz#eaceb2e75cd20e6a787330f75a8c82a6286ada6e"
-  integrity sha512-evgu8NEnGifZbIUV9Rr226ryCIa5CGxVDHAdU9oh0LIgdpznXYxZwONsnBHucq6nSrOaWXUjnOtKXA6VaiVJ0A==
+"@intlify/core-base@11.4.27":
+  version "11.4.27"
+  resolved "https://registry.yarnpkg.com/@intlify/core-base/-/core-base-11.4.27.tgz#b29fc14ae8c9d9c40edd65781e6437ddce9970f2"
+  integrity sha512-6xnEyXVXhQhLd1A8X7GqoumJVMKmyXK9GzK+cYNXFEdfQry8kSYW4TezOiPEK/isg25NDSptXA0s10sGj+KRMw==
   dependencies:
-    "@intlify/devtools-types" "11.4.19"
-    "@intlify/message-compiler" "11.4.19"
-    "@intlify/shared" "11.4.19"
+    "@intlify/devtools-types" "11.4.27"
+    "@intlify/message-compiler" "11.4.27"
+    "@intlify/shared" "11.4.27"
 
-"@intlify/devtools-types@11.4.19":
-  version "11.4.19"
-  resolved "https://registry.yarnpkg.com/@intlify/devtools-types/-/devtools-types-11.4.19.tgz#44f71f169ccbc807cf869088e441e59d93ed51fa"
-  integrity sha512-rt8akChgJ+3MCaDKQnWt2sCfLTneEFUd9O/7Fxxye2It/aqHwKUUT3XREBCpTWLt4qrJS3INqIRfoE08mOEEeg==
+"@intlify/devtools-types@11.4.27":
+  version "11.4.27"
+  resolved "https://registry.yarnpkg.com/@intlify/devtools-types/-/devtools-types-11.4.27.tgz#b5c98895e291b6c0b99284e0e548f36b9fae08aa"
+  integrity sha512-6am+17wo4jpCghwSw8xty6odT3sCMBwHEK2PtCTepdvOn4Ge+f6LEXD0tTaeHehppRzsCEqSwWG0mGKcdyaWDw==
   dependencies:
-    "@intlify/core-base" "11.4.19"
-    "@intlify/shared" "11.4.19"
+    "@intlify/core-base" "11.4.27"
+    "@intlify/shared" "11.4.27"
 
-"@intlify/message-compiler@11.4.19":
-  version "11.4.19"
-  resolved "https://registry.yarnpkg.com/@intlify/message-compiler/-/message-compiler-11.4.19.tgz#3d41b8eb4f98d65f13c0fc82bd2f5a8ed6e585a5"
-  integrity sha512-y6VkdYYSSNpMRf/dWoJQWhEPE349g2KQ02ImDJaplsXnrf+dVGjl6Kqqhv4TYtr7ZCfaLCwdmutcz6ZTMaDBXA==
+"@intlify/message-compiler@11.4.27":
+  version "11.4.27"
+  resolved "https://registry.yarnpkg.com/@intlify/message-compiler/-/message-compiler-11.4.27.tgz#0739446680af900b25dfb3b6798060c4c6ddc533"
+  integrity sha512-dXPsbRbhcVRtM7TZ7DWOTEfH7K1JqPYu71pRflDyYeSuwk8NBUGBmx0TJyLJ7cfP6stHcv8d9QkfzMQS96Msbg==
   dependencies:
-    "@intlify/shared" "11.4.19"
-    source-map-js "^1.0.2"
+    "@intlify/shared" "11.4.27"
+    source-map-js "^1.2.2"
 
-"@intlify/shared@11.4.19":
-  version "11.4.19"
-  resolved "https://registry.yarnpkg.com/@intlify/shared/-/shared-11.4.19.tgz#369dbdd79f60cbd8c58a0924b92d9c6b95197d60"
-  integrity sha512-JCor7CqIfZJHyAM+OzUUNRvc+D6v5RJBXHu/FRNiwFOopqftBsvRtTM5tOiptPIT3S6Ryt9DOupdM+tNGwoUcw==
+"@intlify/shared@11.4.27":
+  version "11.4.27"
+  resolved "https://registry.yarnpkg.com/@intlify/shared/-/shared-11.4.27.tgz#385d01ac3d1a25e19ac80a438fe6cfdd9b8ae7d2"
+  integrity sha512-LkE3y48/xicwZXLCOjxrARo4gvsaZWMf96WFfKpI9Uw2SujWN45kojyZjnXcuZ65t/taWc9k7dsRIVmG8/Us0Q==
 
 "@isaacs/cliui@^8.0.2":
   version "8.0.2"
@@ -3367,7 +3367,7 @@ signal-exit@^4.0.1:
   resolved "https://registry.yarnpkg.com/signal-exit/-/signal-exit-4.1.0.tgz#952188c1cbd546070e2dd20d0f41c0ae0530cb04"
   integrity sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==
 
-"source-map-js@>=0.6.2 <2.0.0", source-map-js@^1.0.2, source-map-js@^1.2.1, source-map-js@^1.2.2:
+"source-map-js@>=0.6.2 <2.0.0", source-map-js@^1.2.1, source-map-js@^1.2.2:
   version "1.2.2"
   resolved "https://registry.yarnpkg.com/source-map-js/-/source-map-js-1.2.2.tgz#79fb88d97535a21cb27162cb05d211b67acea4ab"
   integrity sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==
@@ -3775,14 +3775,14 @@ vue-component-type-helpers@^2.0.0:
   resolved "https://registry.yarnpkg.com/vue-component-type-helpers/-/vue-component-type-helpers-2.2.12.tgz#5014787aad185a22f460ad469cc51f14524308bc"
   integrity sha512-YbGqHZ5/eW4SnkPNR44mKVc6ZKQoRs/Rux1sxC6rdwXb4qpbOSYfDr9DsTHolOTGmIKgM9j141mZbBeg05R1pw==
 
-vue-i18n@11.4.19:
-  version "11.4.19"
-  resolved "https://registry.yarnpkg.com/vue-i18n/-/vue-i18n-11.4.19.tgz#5ad6a67c0e044bae3f18f491b111fdb6b0ed61e4"
-  integrity sha512-vmRVz9NNWj3wSu1SpdGgsf5+N2LzYPSSkxcls+ceIidOXYXzERTHUaPSQCrGYoHoRZkTRbEwnauj5SCyHdF5pg==
+vue-i18n@11.4.27:
+  version "11.4.27"
+  resolved "https://registry.yarnpkg.com/vue-i18n/-/vue-i18n-11.4.27.tgz#dadaca7d522ac9aa2ca71b87c76b4cb7ad9552ac"
+  integrity sha512-S/9wjfBvkYq6GbsIjM8Kmr7P5CT1Xw6jmS7cjAFeu/9KqVRECigvkIcV6BtaKUjaj8ocHIF5JVAO56xy+pFEFg==
   dependencies:
-    "@intlify/core-base" "11.4.19"
-    "@intlify/devtools-types" "11.4.19"
-    "@intlify/shared" "11.4.19"
+    "@intlify/core-base" "11.4.27"
+    "@intlify/devtools-types" "11.4.27"
+    "@intlify/shared" "11.4.27"
     "@vue/devtools-api" "^6.5.0"
 
 vue-router@4.6.4:

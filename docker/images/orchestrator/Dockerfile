@@ -88,11 +88,8 @@ RUN set -eux; \
 FROM python:3.13-slim AS rules
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-# Teto no semgrep: a 1.188.0 (02/12/2026) removeu o `--validate` do semgrep-core, que o
-# semgrep_ruleset.sh usa como gate de cada diretório de regras, e o build morria com
-# "semgrep-core: unknown option '--validate'". Sem teto, qualquer build sem cache (CI
-# incluído) pegava a release nova e quebrava. Fica `<1.188` até o script trocar o gate.
-RUN pip install --no-cache-dir "semgrep>=1.100.0,<1.188"
+# Mesma versão no lock e na imagem. A CLI --validate é verificada nas duas arquiteturas.
+RUN pip install --no-cache-dir "semgrep==1.190.0"
 COPY scripts/semgrep_ruleset.sh /usr/local/bin/semgrep_ruleset.sh
 RUN sh /usr/local/bin/semgrep_ruleset.sh /opt/semgrep-rules
 
@@ -192,21 +189,13 @@ ENV LITELLM_LOCAL_MODEL_COST_MAP=True
 # Até 23/10/2026 esta linha instalava pacotes por NOME, sem versão nem lock: a imagem
 # levava o que o PyPI tivesse no dia do build (inclusive python-jose e python-libnmap,
 # já fora do projeto), e a varredura do uv.lock não descrevia a imagem publicada.
-# Agora o lock decide, com hash; só os scanners que rodam como subprocesso e não são
-# dependência do app (dnstwist, semgrep) vêm à parte, com pin e com o lock como
-# constraint, para não mexerem no que ele fixou.
+# Semgrep compartilha o lock com o app para manter mcp, wcmatch e OpenTelemetry
+# corrigidos. Os hashes exportados são obrigatórios na instalação.
 COPY pyproject.toml uv.lock /app/
-RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
-    && uv pip install --system --no-cache-dir -r /tmp/requirements.txt \
+RUN uv export --frozen --no-dev --extra sast --no-emit-project -o /tmp/requirements.txt \
+    && uv pip install --system --no-cache-dir --require-hashes -r /tmp/requirements.txt \
     && uv pip install --system --no-cache-dir -c /tmp/requirements.txt \
-        dnstwist==20250130 ppdeep==20260221 dnspython==2.9.2 semgrep==1.182.1 \
-    # O semgrep fixa mcp==1.29.0 em todas as versões até a 1.186.0 (18/11/2026), e a
-    # 1.29.0 tem a CVE-2026-115563 (o cliente OAuth do SDK podia mandar credencial para
-    # outro servidor), corrigida na 1.30.0. O semgrep só usa o mcp no subcomando
-    # `semgrep mcp`, que o RoqueShield nunca chama: medido com a 1.30.0 na imagem, o
-    # scan roda igual (achado plantado achado, zero erro). Tirar quando o semgrep subir
-    # o pin.
-    && uv pip install --system --no-cache-dir "mcp==1.30.0" \
+        dnstwist==20250130 ppdeep==20260221 dnspython==2.9.2 \
     # litellm < 1.106: a partir da 1.106 o litellm importa `mcp.types.CacheableResult`
     # (no handler de MCP), símbolo que só existe no mcp 2.x — e esta imagem está presa
     # no mcp 1.x pelo semgrep (acima). Com litellm 1.108 + mcp 1.30 a PRIMEIRA chamada
@@ -224,6 +213,7 @@ RUN uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
     && test -s /tmp/override.txt \
     && uv pip install --system --no-cache-dir "litellm<1.106" --override /tmp/override.txt \
     && python -c "import filelock, litellm; assert int(filelock.__version__.split('.')[0]) >= 4, filelock.__version__" \
+    && python -c "from importlib.metadata import version; assert version('wcmatch') == '11.2' and version('mcp') == '1.30.0' and version('opentelemetry-api').startswith('1.45.') and int(version('opentelemetry-api').split('.')[2]) >= 2" \
     && rm /tmp/requirements.txt /tmp/override.txt
 # checkov (IaC) sai do ambiente do app e vai para um venv proprio.
 #

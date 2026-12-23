@@ -18,8 +18,8 @@ jobs:
     name: Lint (ruff)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
@@ -42,8 +42,8 @@ jobs:
     # decoração: este gate reprova se o pyproject mudar sem o uv.lock ser
     # regenerado (mutação confirmada: rc 1 ao adicionar dep sem relockar).
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: uv lock --check
         run: uv lock --check
 
@@ -56,8 +56,8 @@ jobs:
     # scanner novo sem documentar, Settings sem .env.example, e doc chamando de
     # "stub" o que já roda — os três dão exit 1.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: check docs fresh
@@ -75,8 +75,8 @@ jobs:
     # confirmada: texto mudado num modulo sem regerar e arquivo orfao na pasta
     # dao exit 1; arvore regerada da exit 0.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: check diagrams fresh
@@ -97,8 +97,8 @@ jobs:
     # escape `# silencio-ok: motivo` e aceito, e o motivo escrito e o que denuncia
     # um abuso na revisao.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: check no silence
@@ -114,11 +114,11 @@ jobs:
     # e a chave de LLM e o segredo mais provavel deste projeto. Mutacao confirmada:
     # chave Anthropic e token do GitHub plantados dao exit 1; repo limpo, exit 0.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # o historico inteiro: segredo antigo tambem vaza
       - name: gitleaks
-        uses: gitleaks/gitleaks-action@v3
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
@@ -130,12 +130,15 @@ jobs:
     # tem credibilidade para escanear o codigo dos outros. Roda o mesmo Semgrep que
     # o adapter usa, sobre este repo.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: install semgrep
-        run: python -m pip install --upgrade pip "semgrep>=1.100.0,<1.188"
+        run: |
+          uv sync --locked --extra sast
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: semgrep (o repo sobre si mesmo)
         run: |
           semgrep scan --config p/security-audit --config p/secrets \
@@ -155,18 +158,19 @@ jobs:
     # confirmada: com o default antigo (`--config auto`, incompativel com
     # `--metrics off`) o SAST nao roda e o gate reprova em ~5s.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Install package + scanners
         # checkov num venv próprio, como na imagem: no mesmo ambiente do app o
         # resolvedor do pip entrava em backtracking sem fim (30 min parado em
         # 23/10/2026, depois das dependências da #13). semgrep já vem no extra dev.
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          uv sync --locked --extra dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           python -m venv /tmp/checkov-venv
           sh docker/images/orchestrator/checkov.sh /tmp/checkov-venv/bin/python
           mkdir -p /tmp/scanners-bin && ln -sf /tmp/checkov-venv/bin/checkov /tmp/scanners-bin/checkov
@@ -186,18 +190,19 @@ jobs:
     # O ruleset do semgrep é o MESMO da imagem (scripts/semgrep_ruleset.sh): antes o CI
     # media com os packs do registry e a produção rodava outro conjunto.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Install package + scanners
         env:
           GITLEAKS_VERSION: "8.30.1"
           TRIVY_VERSION: "0.76.2"
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          uv sync --locked --extra dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
           python -m venv /tmp/checkov-venv
           sh docker/images/orchestrator/checkov.sh /tmp/checkov-venv/bin/python
           mkdir -p /tmp/scanners-bin /tmp/gl
@@ -237,7 +242,7 @@ jobs:
         env:
           ROQUESHIELD_EXIGIR_SCANNERS: "1"
         run: pytest tests/integration/test_codigo_enviado_e2e.py -v -p no:cacheprovider
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: regua-placar
@@ -257,7 +262,7 @@ jobs:
     env:
       ZAP: zaproxy/zap-stable:2.17.0
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Sobe o alvo e o ZAP numa rede isolada
         run: |
           # A imagem da última versão publicada (não a `:latest` do Docker Hub, que já
@@ -297,7 +302,7 @@ jobs:
             --entrypoint python "$IMAGEM" scripts/regua.py deteccao --gabarito alvo_web \
             --alvo http://regua-alvo:8088/ --exigir-scanners --saida regua-placar
           cat regua-placar/resumo.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: regua-dast-placar
@@ -341,8 +346,8 @@ jobs:
       ROQUESHIELD_PG_TEST_URL: postgresql+asyncpg://cai:cai@127.0.0.1:5432/cai
       REDIS_TEST_URL: redis://127.0.0.1:6379/0
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           python-version: "3.13"
       - name: Régua dos testes
@@ -354,15 +359,16 @@ jobs:
     # Gate bloqueante: `mypy orchestrator` em strict (pyproject.toml, issue #7). O mypy
     # é pinado no extra dev para uma release nova não reprovar o merge sozinha.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Install package + dev deps
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          uv sync --locked --extra dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: mypy
         run: mypy orchestrator
 
@@ -373,15 +379,16 @@ jobs:
     # era o SEC-02, agora consertado). O piso de cobertura é catraca que só sobe —
     # hoje 65%; a varredura do silêncio (adapters + integridade) subiu o piso de 34.
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Install package + dev deps
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          uv sync --locked --extra dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: pytest
         run: pytest --cov=orchestrator --cov-report=term-missing --cov-fail-under=64
 
@@ -423,8 +430,8 @@ jobs:
       ROQUESHIELD_PG_TEST_URL: postgresql+asyncpg://cai:cai@127.0.0.1:5432/cai
       REDIS_TEST_URL: redis://127.0.0.1:6379/0
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           python-version: "3.13"
       - name: Testes contra Postgres
@@ -437,10 +444,10 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build (no push)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/images/orchestrator/Dockerfile
@@ -461,12 +468,12 @@ jobs:
     # Volta para latest quando o Playwright do web/ suportar o 26.04.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.20.0"
           cache: yarn
@@ -493,7 +500,7 @@ jobs:
         run: scripts/web_e2e.sh
       - name: Prints do e2e
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-e2e-shots
           path: web/e2e/shots
@@ -507,7 +514,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Libera disco do runner
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - name: Build do engine
@@ -552,19 +559,19 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Owner em minusculas
         id: owner
         run: echo "lc=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - name: Login no ghcr
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build e push
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: docker/images/orchestrator/Dockerfile

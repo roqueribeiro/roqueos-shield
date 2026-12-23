@@ -740,6 +740,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Domains",
             "type": "array"
           },
@@ -747,6 +748,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Dorks",
             "type": "array"
           },
@@ -754,6 +756,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 100,
             "title": "Github Orgs",
             "type": "array"
           }
@@ -2693,7 +2696,7 @@
   "info": {
     "description": "\nAPI do **RoqueShield**: teste contínuo de segurança com triagem de IA.\n\n**Como autenticar.** Clique em *Authorize* e cole um token no `ApiToken`. Um admin cria\ntokens por usuário em `POST /users` (ou na tela, em Usuários); o token aparece uma vez\nsó. A tela web usa um cookie de sessão próprio e não precisa disto.\n\n**O contrato do silêncio.** Zero achado só quer dizer \"limpo\" quando\n`coverage_complete` é `true`. Scanner que não rodou aparece em `scanners_skipped` com o\nmotivo, nunca como lista vazia.\n\nTambém: CLI `roqueshield`, servidor MCP em `/mcp` e o AI Fix Bundle em\n`GET /reports/{scan_id}/ai-bundle`.\n",
     "title": "RoqueShield API",
-    "version": "0.7.27"
+    "version": "0.7.28"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3123,6 +3126,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Oidc Callback",
         "tags": [
           "auth"
@@ -3143,6 +3147,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Login",
         "tags": [
           "auth"
@@ -3200,6 +3205,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Logout",
         "tags": [
           "conta"
@@ -3276,6 +3282,7 @@
             "description": "Validation Error"
           }
         },
+        "security": [],
         "summary": "Login",
         "tags": [
           "conta"
@@ -3965,6 +3972,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Health"
       }
     },
@@ -5158,6 +5166,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Setup Status",
         "tags": [
           "conta"
@@ -5197,6 +5206,7 @@
             "description": "Validation Error"
           }
         },
+        "security": [],
         "summary": "Setup",
         "tags": [
           "conta"
@@ -6356,6 +6366,20 @@
       }
     }
   },
+  "security": [
+    {
+      "ApiToken": []
+    },
+    {
+      "Sessao": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "Mesma origem. Use HTTPS fora do loopback.",
+      "url": "/"
+    }
+  ],
   "tags": [
     {
       "description": "Primeiro uso e login por senha da tela.",
