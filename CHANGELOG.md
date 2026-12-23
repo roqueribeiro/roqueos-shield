@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.30] - 2026-12-23
+
 ### Fixed
 
 - **A triagem por IA sabe de que repositório veio o segredo e se ele é público.** No perfil Exposição o achado levava só `arquivo:linha`, e a IA rebaixava chave que assina login porque "dependia de acesso ao repositório", mesmo com ele aberto na internet. A visibilidade é a que o GitHub responde na busca. Senha de banco que só serve na rede interna e segredo em arquivo de teste continuam baixos.
