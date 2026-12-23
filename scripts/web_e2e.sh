@@ -44,8 +44,11 @@ export E2E_SENHA="$("$py" -c 'import secrets; print(secrets.token_urlsafe(18))')
   >"$tmp/uvicorn.log" 2>&1 &
 pid=$!
 
-for _ in $(seq 1 60); do
+# Até 2 min: com o agente do CI sobrecarregado o boot passou de 30 s (23/12/2026).
+# Processo que morreu não espera: reprova na hora.
+for _ in $(seq 1 240); do
   curl -fs "http://127.0.0.1:$porta/setup" >/dev/null 2>&1 && break
+  kill -0 "$pid" 2>/dev/null || break
   sleep 0.5
 done
 curl -fs "http://127.0.0.1:$porta/setup" >/dev/null || {

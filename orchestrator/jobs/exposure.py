@@ -199,7 +199,7 @@ async def run_exposure_scan(
             log.exception("exposure.github_failed", error=str(e))
             pulou("github_exposure", str(e))
     elif dorks:
-        pulou("github_exposure", "GITHUB_TOKEN ausente — as dorks não foram consultadas")
+        pulou("github_exposure", f"{gh.motivo_indisponivel}: as dorks não foram consultadas")
     else:
         pulou("github_exposure", "nenhuma dork configurada — nada foi buscado no GitHub")
 

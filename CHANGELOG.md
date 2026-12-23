@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **O `github_exposure` pulado diz o motivo certo.** Token vencido e GitHub fora do ar também apareciam como "GITHUB_TOKEN ausente", o que mandava configurar um token que já existia. Agora o relatório separa os três: token ausente, token recusado (inválido ou vencido) e GitHub que não respondeu.
+
 ## [0.7.26] - 2026-12-22
 
 ### Fixed

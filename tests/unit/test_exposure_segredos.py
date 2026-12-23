@@ -56,6 +56,7 @@ def osint(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
         def fabrica(nome: str) -> Any:
             class _Fake:
                 name = nome
+                motivo_indisponivel = "o GitHub recusou o GITHUB_TOKEN (inválido ou vencido)"
 
                 async def health(self) -> bool:
                     if nome == "github_exposure":
@@ -119,6 +120,13 @@ async def test_github_nao_rodou_declara_os_dois_pulados(
     for s in SEGREDOS:
         assert "github_exposure não rodou" in r.scanners_skipped[s]
     assert varridos == []
+
+
+async def test_o_motivo_do_github_chega_ao_relatorio(osint: Any) -> None:
+    """Token vencido saía como "GITHUB_TOKEN ausente" e mandava configurar o que já existia."""
+    r, _ = await osint(None)
+    assert "recusou o GITHUB_TOKEN" in r.scanners_skipped["github_exposure"]
+    assert "ausente" not in r.scanners_skipped["github_exposure"]
 
 
 async def test_zero_repositorios_informa_sem_reduzir_a_cobertura(osint: Any) -> None:
