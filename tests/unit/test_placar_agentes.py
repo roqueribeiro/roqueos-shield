@@ -141,6 +141,9 @@ def test_sem_chave_do_modelo_o_hermes_nem_comeca(monkeypatch: pytest.MonkeyPatch
     )
     with pytest.raises(placar.PlacarError):
         placar.rodar_hermes(args, "objetivo")
+    monkeypatch.setenv("PLACAR_LLM_KEY", "privada")
+    with pytest.raises(placar.PlacarError, match="chaves de API"):
+        placar.rodar_hermes(args, "objetivo")
 
 
 # ------------------------------------------------------------------ benchmark (notas)

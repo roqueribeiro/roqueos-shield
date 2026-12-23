@@ -228,7 +228,9 @@ class TrivyAdapter:
                 findings.append(
                     Finding(
                         scan_id=placeholder,
-                        target=sub_target,
+                        target=Target(asset_type=AssetType.REPO, value=target_in_result)
+                        if result.get("Target") and result.get("Class") == "config"
+                        else sub_target,
                         source_tool=self.name,
                         source_rule_id=m.get("ID"),
                         title=m.get("Title", "Trivy misconfiguration"),

@@ -406,6 +406,8 @@ def rodar_hermes(args: argparse.Namespace, objetivo: str) -> Rodada:
     rodada = Rodada(agente="hermes")
     if not os.environ.get(args.llm_key_env):
         raise PlacarError(f"variável {args.llm_key_env} vazia: o Hermes não teria modelo")
+    if os.environ.get(args.llm_key_env) != "lm-studio":
+        raise PlacarError("O operador não aceita chaves de API na linha de comando")
     argv = comando_hermes(
         container=args.kali_container,
         objetivo=objetivo,

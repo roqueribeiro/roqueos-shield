@@ -149,6 +149,11 @@ async def lancar_hermes_ao_vivo(
     # Porta de entrada: a trava de escopo. Fora da allowlist, nem lança.
     alvo_norm = validate_target_value(alvo, asset_type=asset_type)
 
+    # O operador 0.7.25 expande o valor na linha de comando. Só o marcador
+    # público do modelo local pode atravessar essa fronteira.
+    if api_key != "lm-studio":
+        raise RunnerIndisponivel("O operador não aceita chaves de API na linha de comando")
+
     agg = AgregadorHermes(
         finding_id,
         scan_id=scan_id,

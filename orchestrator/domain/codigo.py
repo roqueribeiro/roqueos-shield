@@ -137,39 +137,17 @@ def extrair(caminho: Path, destino: Path, *, max_arquivos: int, max_bytes: int) 
     return inv
 
 
-# Variáveis com que o git aponta para OUTRO repositório: o git de um hook as exporta
-# (GIT_DIR, GIT_INDEX_FILE...), e um processo filho que as herda faz `git -C <raiz>` agir no
-# repositório de fora. Foi o que aconteceu no pre-push de 21/12/2026: os testes de
-# `fotografar_em_git` fizeram cinco commits "codigo enviado" na branch de quem dava push,
-# um deles apagando a árvore inteira. A lista é a de `git rev-parse --local-env-vars`.
-_GIT_LOCAL = frozenset(
-    {
-        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-        "GIT_CONFIG",
-        "GIT_CONFIG_PARAMETERS",
-        "GIT_CONFIG_COUNT",
-        "GIT_OBJECT_DIRECTORY",
-        "GIT_DIR",
-        "GIT_WORK_TREE",
-        "GIT_IMPLICIT_WORK_TREE",
-        "GIT_GRAFT_FILE",
-        "GIT_INDEX_FILE",
-        "GIT_NO_REPLACE_OBJECTS",
-        "GIT_REPLACE_REF_BASE",
-        "GIT_PREFIX",
-        "GIT_INTERNAL_SUPER_PREFIX",
-        "GIT_SHALLOW_FILE",
-        "GIT_COMMON_DIR",
-    }
-)
-
-
-def _ambiente_git_isolado() -> dict[str, str]:
-    """O ambiente do processo sem as variáveis que prendem o git a outro repositório."""
+def ambiente_git_isolado() -> dict[str, str]:
+    """Git temporário não herda o índice do hook, credenciais nem configuração do host."""
     return {
-        k: v
-        for k, v in os.environ.items()
-        if k not in _GIT_LOCAL and not k.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
+        "PATH": os.environ.get("PATH", os.defpath),
+        "HOME": os.devnull,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_ATTR_NOSYSTEM": "1",
+        "GIT_TEMPLATE_DIR": "",
+        "GIT_TERMINAL_PROMPT": "0",
+        "LC_ALL": "C",
     }
 
 
@@ -192,7 +170,7 @@ def fotografar_em_git(raiz: Path) -> None:
         "-c",
         "init.defaultBranch=main",
     ]
-    if (raiz / ".git").exists():
+    if os.path.lexists(raiz / ".git"):
         raise CodigoRecusado("o envio não pode trazer uma pasta .git")
     for argv in (
         [*git, "init", "-q", str(raiz)],
@@ -200,7 +178,7 @@ def fotografar_em_git(raiz: Path) -> None:
         [*git, "-C", str(raiz), "commit", "-q", "--no-verify", "-m", "codigo enviado"],
     ):
         r = subprocess.run(  # noqa: S603
-            argv, capture_output=True, text=True, check=False, env=_ambiente_git_isolado()
+            argv, capture_output=True, text=True, check=False, env=ambiente_git_isolado()
         )
         if r.returncode != 0:
             raise CodigoRecusado(f"não consegui preparar o repositório: {r.stderr.strip()}")
@@ -219,7 +197,7 @@ def _commit_da_fotografia(raiz: Path) -> str | None:
         capture_output=True,
         text=True,
         check=False,
-        env=_ambiente_git_isolado(),
+        env=ambiente_git_isolado(),
     )
     sha = r.stdout.strip()
     return sha if r.returncode == 0 and len(sha) >= 40 else None
