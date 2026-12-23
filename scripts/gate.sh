@@ -27,6 +27,7 @@ echo "== tela standalone"
   cd web
   node scripts/idade-do-lock.mjs
   yarn install --frozen-lockfile
+  yarn test
   yarn build
   # O agente traz o Chromium do Playwright 1.63.0 (so leitura); o web/ fixa outra versao e
   # baixa a sua numa pasta do usuario do agente.

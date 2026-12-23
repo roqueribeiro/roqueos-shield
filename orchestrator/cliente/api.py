@@ -13,11 +13,14 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import httpx
+
+from orchestrator.arquivos_privados import ler_privado, pasta_privada
 
 
 def arquivo_de_config() -> Path:
@@ -29,6 +32,15 @@ def arquivo_de_config() -> Path:
 class Config:
     servidor: str
     token: str
+
+    def __post_init__(self) -> None:
+        try:
+            url = httpx.URL(self.servidor)
+        except httpx.InvalidURL:
+            raise SemConfig("URL do servidor inválida") from None
+        local = url.scheme == "http" and url.host in {"localhost", "127.0.0.1", "::1"}
+        if not url.host or url.userinfo or (url.scheme != "https" and not local):
+            raise SemConfig("Use HTTPS para o servidor remoto ou HTTP apenas em loopback")
 
 
 class SemConfig(RuntimeError):
@@ -47,7 +59,8 @@ def carregar(env: dict[str, str] | None = None) -> Config:
     arq = arquivo_de_config()
     salvo: dict[str, str] = {}
     if arq.exists():
-        salvo = json.loads(arq.read_text(encoding="utf-8"))
+        pasta_privada(arq.parent)
+        salvo = json.loads(ler_privado(arq))
     servidor = e.get("ROQUESHIELD_URL") or salvo.get("server", "")
     token = e.get("ROQUESHIELD_TOKEN") or salvo.get("token", "")
     if not servidor and not token:
@@ -69,13 +82,15 @@ def carregar(env: dict[str, str] | None = None) -> Config:
 
 def salvar(cfg: Config) -> Path:
     arq = arquivo_de_config()
-    arq.parent.mkdir(parents=True, exist_ok=True)
-    os.chmod(arq.parent, 0o700)
-    tmp = arq.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({"server": cfg.servidor, "token": cfg.token}, f)
-    tmp.replace(arq)
+    pasta_privada(arq.parent)
+    fd, nome = tempfile.mkstemp(dir=arq.parent)
+    tmp = Path(nome)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"server": cfg.servidor, "token": cfg.token}, f)
+        tmp.replace(arq)
+    finally:
+        tmp.unlink(missing_ok=True)
     return arq
 
 

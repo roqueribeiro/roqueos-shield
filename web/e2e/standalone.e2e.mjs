@@ -12,6 +12,17 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
+// Aguarde a transação e o estado visível, inclusive quando o hash de senha é lento.
+async function alterarUsuario(page, botao, metodo, acao, esperado) {
+  const [resposta] = await Promise.all([
+    page.waitForResponse((r) =>
+      r.request().method() === metodo && new URL(r.url()).pathname.endsWith('/' + acao),
+      { timeout: 15000 }),
+    botao.click(),
+  ])
+  assert.equal(resposta.status(), esperado, 'HTTP ao executar ' + acao)
+}
+
 const BASE = process.env.SHIELD_URL || 'http://127.0.0.1:8099'
 const EMAIL = process.env.E2E_EMAIL || 'admin@roqueshield.local'
 const SENHA = process.env.E2E_SENHA
@@ -201,16 +212,15 @@ try {
     await espera(p, 400)
     assert.equal(await p.locator('#form-senha [role=alert]').count(), 1, 'senha curta passou sem aviso')
     await p.locator('#form-senha input[type=password]').fill('outra-senha-forte-456')
-    await p.locator('.ros-modal').getByRole('button', { name: 'Salvar senha' }).click()
-    await espera(p, 900)
+    await alterarUsuario(p, p.locator('.ros-modal').getByRole('button', { name: 'Salvar senha' }), 'PUT', 'password', 200)
+    await item.getByText('senha e token').waitFor({ state: 'visible', timeout: 5000 })
     assert.equal(await item.getByText('senha e token').count(), 1, 'senha salva sem o selo')
     ok(`${nome} senha curta recusada, senha boa salva`)
 
     const eu = p.locator('.usuarios__item', { hasText: EMAIL })
     await eu.locator('.q-select').click()
     await espera(p, 300)
-    await p.locator('.q-menu .q-item', { hasText: 'Operador' }).click()
-    await espera(p, 1200)
+    await alterarUsuario(p, p.locator('.q-menu .q-item', { hasText: 'Operador' }), 'PATCH', 'role', 409)
     const cookie = (await ctx.cookies()).map((c) => `${c.name}=${c.value}`).join('; ')
     const sessao = await (await fetch(`${BASE}/auth/session`, { headers: { cookie } })).json()
     assert.equal(sessao.role, 'admin', 'o último admin foi rebaixado')
@@ -219,8 +229,8 @@ try {
     await item.getByRole('button', { name: 'Desativar' }).click()
     await espera(p, 500)
     await p.screenshot({ path: `${SHOTS}/${nome}-confirmar.png` })
-    await p.locator('.ros-modal').getByRole('button', { name: 'Desativar' }).last().click()
-    await espera(p, 900)
+    await alterarUsuario(p, p.locator('.ros-modal').getByRole('button', { name: 'Desativar' }).last(), 'POST', 'deactivate', 200)
+    await item.getByText('desativado').waitFor({ state: 'visible', timeout: 5000 })
     assert.equal(await item.getByText('desativado').count(), 1, 'desativar não refletiu na lista')
     const r2 = await fetch(`${BASE}/auth/session`, { headers: { 'X-API-Token': token } })
     assert.equal(r2.status, 401, `token de usuário desativado ainda autentica (${r2.status})`)

@@ -196,12 +196,27 @@ _TAGS = [
     {"name": "mcp", "description": "Servidor MCP (JSON-RPC) para agentes."},
 ]
 
-app = FastAPI(
+
+class ShieldAPI(FastAPI):
+    """O contrato reflete as dependências reais, inclusive operações públicas."""
+
+    def openapi(self) -> dict[str, Any]:
+        schema = super().openapi()
+        schema["security"] = [{"ApiToken": []}, {"Sessao": []}]
+        for path in schema["paths"].values():
+            for operation in path.values():
+                if isinstance(operation, dict) and "operationId" in operation:
+                    operation.setdefault("security", [])
+        return schema
+
+
+app = ShieldAPI(
     title="RoqueShield API",
     description=_DESCRICAO,
     version=__version__,
     lifespan=lifespan,
     openapi_tags=_TAGS,
+    servers=[{"url": "/", "description": "Mesma origem. Use HTTPS fora do loopback."}],
 )
 
 app.include_router(targets_router.router)

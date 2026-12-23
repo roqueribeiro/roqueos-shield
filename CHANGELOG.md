@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.28] - 2026-12-23
+
+- A CLI e o MCP exigem HTTPS para servidores remotos. HTTP continua disponível em localhost, 127.0.0.1 e ::1. Configuração gravada atomicamente e segredos locais protegidos contra links.
+- OpenAPI documenta a autenticação e as rotas públicas. Cada lista de entrada em POST /exposure/scan aceita até 100 itens.
+- Atualizações de segurança em OpenTelemetry e vue-i18n, filtros de arquivos sem regex dinâmica e ações de CI fixadas por commit.
+- Jenkins executa os testes da interface antes de gerar o pacote. As regras locais de análise ganharam os metadados de impacto e probabilidade.
+
 ## [0.7.27] - 2026-12-23
 
 ### Security

@@ -88,16 +88,16 @@ def servidor(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
 
 
 def test_login_guarda_0600_e_nao_imprime_o_token(servidor: dict[str, Any], tmp_path: Path) -> None:
-    r = runner.invoke(cli.app, ["login", "--server", "http://shield:8080/", "--token", "tok-bom"])
+    r = runner.invoke(cli.app, ["login", "--server", "https://shield:8080/", "--token", "tok-bom"])
     assert r.exit_code == 0, r.output
     assert "tok-bom" not in r.output
     arq = apimod.arquivo_de_config()
     assert stat.S_IMODE(arq.stat().st_mode) == 0o600
-    assert json.loads(arq.read_text()) == {"server": "http://shield:8080", "token": "tok-bom"}
+    assert json.loads(arq.read_text()) == {"server": "https://shield:8080", "token": "tok-bom"}
 
 
 def test_login_com_token_errado_nao_grava(servidor: dict[str, Any]) -> None:
-    r = runner.invoke(cli.app, ["login", "--server", "http://shield:8080", "--token", "ruim"])
+    r = runner.invoke(cli.app, ["login", "--server", "https://shield:8080", "--token", "ruim"])
     assert r.exit_code == 2
     assert not apimod.arquivo_de_config().exists()
 
@@ -109,7 +109,7 @@ def test_sem_config_sai_2(servidor: dict[str, Any]) -> None:
 def test_scan_wait_incompleto_sai_3(
     servidor: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("ROQUESHIELD_URL", "http://shield:8080")
+    monkeypatch.setenv("ROQUESHIELD_URL", "https://shield:8080")
     monkeypatch.setenv("ROQUESHIELD_TOKEN", "tok-bom")
     servidor["scan"] = _scan(coverage_complete=False, scanners_skipped={"nuclei": "sem templates"})
     r = runner.invoke(cli.app, ["scan", "start", "http://alvo", "--wait", "--intervalo", "0"])
@@ -121,7 +121,7 @@ def test_scan_wait_incompleto_sai_3(
 
 
 def test_scan_wait_fail_on_sai_1(servidor: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ROQUESHIELD_URL", "http://shield:8080")
+    monkeypatch.setenv("ROQUESHIELD_URL", "https://shield:8080")
     monkeypatch.setenv("ROQUESHIELD_TOKEN", "tok-bom")
     servidor["scan"] = _scan(severity_counts={"high": 1})
     r = runner.invoke(
@@ -144,7 +144,7 @@ def test_scan_wait_fail_on_sai_1(servidor: dict[str, Any], monkeypatch: pytest.M
 
 
 def test_fail_on_invalido_sai_2(servidor: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ROQUESHIELD_URL", "http://shield:8080")
+    monkeypatch.setenv("ROQUESHIELD_URL", "https://shield:8080")
     monkeypatch.setenv("ROQUESHIELD_TOKEN", "tok-bom")
     assert runner.invoke(cli.app, ["scan", "start", "x", "--fail-on", "grave"]).exit_code == 2
 
@@ -175,7 +175,7 @@ def test_dentro_do_container_usa_o_shield_local(
 def test_reset_password_pede_sem_eco_e_troca(
     servidor: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("ROQUESHIELD_URL", "http://shield:8080")
+    monkeypatch.setenv("ROQUESHIELD_URL", "https://shield:8080")
     monkeypatch.setenv("ROQUESHIELD_TOKEN", "tok-bom")
     respostas = iter(["senha-nova-forte", "senha-nova-forte"])
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(respostas))
@@ -190,7 +190,7 @@ def test_reset_password_pede_sem_eco_e_troca(
 def test_reset_password_com_senhas_diferentes_nao_troca(
     servidor: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("ROQUESHIELD_URL", "http://shield:8080")
+    monkeypatch.setenv("ROQUESHIELD_URL", "https://shield:8080")
     monkeypatch.setenv("ROQUESHIELD_TOKEN", "tok-bom")
     respostas = iter(["uma-senha-forte", "outra-senha-forte"])
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(respostas))

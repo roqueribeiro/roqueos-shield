@@ -20,9 +20,9 @@ router = APIRouter(prefix="/exposure", tags=["exposure"])
 
 class ExposureIn(BaseModel):
     company_name: str
-    domains: list[str] = Field(default_factory=list)
-    github_orgs: list[str] = Field(default_factory=list)
-    dorks: list[str] = Field(default_factory=list)
+    domains: list[str] = Field(default_factory=list, max_length=100)
+    github_orgs: list[str] = Field(default_factory=list, max_length=100)
+    dorks: list[str] = Field(default_factory=list, max_length=100)
 
 
 class ExposureOut(BaseModel):

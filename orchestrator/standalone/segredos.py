@@ -20,6 +20,8 @@ import secrets as _rnd
 from dataclasses import dataclass
 from pathlib import Path
 
+from orchestrator.arquivos_privados import ler_privado, pasta_privada
+
 # nome da variável → bytes de entropia. Base64 do Fernet precisa de 32 bytes exatos.
 SEGREDOS: dict[str, int] = {
     "APP_TOKEN": 32,
@@ -68,8 +70,7 @@ def garantir(
     são o que pode ir para o log.
     """
     env = os.environ if ambiente is None else ambiente
-    pasta.mkdir(parents=True, exist_ok=True)
-    os.chmod(pasta, 0o700)
+    pasta_privada(pasta)
     valores: dict[str, str] = {}
     origens: list[Origem] = []
     for nome, n in SEGREDOS.items():
@@ -80,7 +81,7 @@ def garantir(
             continue
         arq = pasta / nome
         if arq.exists():
-            valor = arq.read_text(encoding="utf-8").strip()
+            valor = ler_privado(arq).strip()
             if valor:
                 valores[nome] = valor
                 origens.append(Origem(nome, "arquivo"))
@@ -106,8 +107,7 @@ def main() -> None:
     valores, origens = garantir(pasta)
     destino = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if destino is not None:
-        destino.mkdir(parents=True, exist_ok=True)
-        os.chmod(destino, 0o700)
+        pasta_privada(destino)
         for nome, valor in valores.items():
             alvo = destino / nome
             if alvo.exists():
