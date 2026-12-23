@@ -38,7 +38,7 @@ log = structlog.get_logger(__name__)
 async def _segredos_nos_repos(
     result: ScanResult,
     *,
-    repos: list[str],
+    repos: list[Target],
     teto: int,
     rodou: Callable[[str], None],
     pulou: Callable[[str, str], None],
@@ -96,7 +96,7 @@ async def _segredos_nos_repos(
                 gaps=[
                     f"{len(repos)} repositórios achados e só os {len(alvos)} primeiros "
                     "varridos atrás de segredo. Sem varrer: "
-                    + ", ".join(repos[len(alvos) :][:5])
+                    + ", ".join(r.value for r in repos[len(alvos) :][:5])
                     + (", ..." if len(repos) - len(alvos) > 5 else "")
                 ],
                 scan_id=result.scan_id,
@@ -112,16 +112,19 @@ async def _segredos_nos_repos(
             )
             continue
         falhas: list[str] = []
-        for repo_url in alvos:
-            repo_target = Target(asset_type=AssetType.REPO, value=repo_url)
+        for repo in alvos:
             try:
-                achados = await _run_adapter(adapter, repo_target, options={})
+                achados = await _run_adapter(adapter, repo, options={})
             except Exception as e:  # noqa: BLE001
                 log.exception("exposure.secret_adapter_failed", error=str(e))
-                falhas.append(f"{repo_url}: {e}")
+                falhas.append(f"{repo.value}: {e}")
                 continue
             for f in achados:
                 f.scan_id = result.scan_id
+                # O scanner só conhece `arquivo:linha`. Sem o repositório e a visibilidade
+                # dele, a triagem tratava segredo em repositório público como interno. Vai
+                # fora do `value`, que é a identidade do achado entre scans.
+                f.target = f.target.model_copy(update={"label": repo.value, "public": repo.public})
             result.findings.extend(achados)
         if falhas:
             pulou(
@@ -202,7 +205,7 @@ async def run_exposure_scan(
 
     # 1. GitHub dorks
     gh = GitHubExposureAdapter()
-    repos: list[str] = []
+    repos: list[Target] = []
     if await gh.health() and dorks:
         try:
             github_findings = await _run_adapter(
@@ -216,7 +219,7 @@ async def run_exposure_scan(
             # lista com a EMPRESA como alvo, e ia para o gitleaks como se fosse um clone.
             repos = list(
                 dict.fromkeys(
-                    f.target.value for f in github_findings if f.target.asset_type is AssetType.REPO
+                    f.target for f in github_findings if f.target.asset_type is AssetType.REPO
                 )
             )
         except Exception as e:  # noqa: BLE001

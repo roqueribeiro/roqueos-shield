@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.30] - 2026-12-23
+
+### Fixed
+
+- **A triagem por IA sabe de que repositório veio o segredo e se ele é público.** No perfil Exposição o achado levava só `arquivo:linha`, e a IA rebaixava chave que assina login porque "dependia de acesso ao repositório", mesmo com ele aberto na internet. A visibilidade é a que o GitHub responde na busca. Senha de banco que só serve na rede interna e segredo em arquivo de teste continuam baixos.
+- **A triagem não confunde mais a nossa máscara com placeholder.** O valor chega à IA como `REDACTED`, e ela lia isso como "valor de exemplo commitado" e rebaixava o achado.
+- **O achado do `github_exposure` não chama mais repositório privado de público.** O texto era fixo, e um token com acesso a repositório privado também os encontra.
+
 ## [0.7.29] - 2026-12-23
 
 ### Fixed

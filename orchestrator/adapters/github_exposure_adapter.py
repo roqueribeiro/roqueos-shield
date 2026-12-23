@@ -115,6 +115,7 @@ class GitHubExposureAdapter:
                             "dork": dork,
                             "repo": item.repository.full_name,
                             "repo_url": item.repository.html_url,
+                            "private": item.repository.private,
                             "path": item.path,
                             "url": item.html_url,
                             "sha": item.sha,
@@ -200,7 +201,10 @@ class GitHubExposureAdapter:
 
         company = raw.payload.get("target", "")
         for item in raw.payload.get("results", []):
-            target = Target(asset_type=AssetType.REPO, value=item["repo_url"])
+            # O token do operador pode enxergar repositório privado: a visibilidade é a que
+            # o GitHub respondeu, nunca suposta.
+            privado = item["private"]
+            target = Target(asset_type=AssetType.REPO, value=item["repo_url"], public=not privado)
             findings.append(
                 Finding(
                     scan_id=placeholder,
@@ -209,7 +213,8 @@ class GitHubExposureAdapter:
                     source_rule_id=f"dork-{item['dork']}",
                     title=f"Match de dork '{item['dork']}' em {item['repo']}",
                     description=(
-                        f"Repo público {item['repo']} contém arquivo {item['path']} "
+                        f"Repo {'privado' if privado else 'público'} {item['repo']} "
+                        f"contém arquivo {item['path']} "
                         f"que casa com a busca '{item['dork']}'. "
                         f"Empresa de referência: {company}. Investigar se é vazamento real."
                     ),

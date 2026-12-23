@@ -54,6 +54,10 @@ class Target(BaseModel):
         default=False,
         description="Alvo trata dados pessoais. Hint pra rotear triage ao LLM local.",
     )
+    public: bool | None = Field(
+        default=None,
+        description="Repositório aberto na internet. None = ninguém verificou.",
+    )
 
 
 class CvssV3(BaseModel):

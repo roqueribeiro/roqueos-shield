@@ -16,7 +16,7 @@ import structlog
 from orchestrator.ai import ao_vivo
 from orchestrator.ai.gateway import complete_json
 from orchestrator.config import settings
-from orchestrator.domain.schemas import AITriage, Finding, Severity
+from orchestrator.domain.schemas import AITriage, AssetType, Finding, Severity
 from orchestrator.domain.scrubber import scrub
 
 log = structlog.get_logger(__name__)
@@ -81,6 +81,8 @@ def _finding_to_compact(f: Finding) -> dict[str, Any]:
             "value": f.target.value,
             "criticality": f.target.criticality,
             "contains_pii": f.target.contains_pii,
+            "repository": f.target.label if f.target.asset_type is AssetType.REPO else None,
+            "public": f.target.public,
         },
         "evidence_snippets": [scrub(e.snippet or e.description[:200]) for e in f.evidence[:3]],
     }
