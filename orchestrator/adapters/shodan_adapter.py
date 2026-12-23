@@ -39,10 +39,15 @@ class ShodanAdapter:
 
     def __init__(self, api_key: str | None = None) -> None:
         self.api_key = api_key or os.environ.get("SHODAN_API_KEY", "")
+        #: Por que o último `health()` deu False. Vai para o relatório: sem chave, chave
+        #: recusada e Shodan fora do ar pedem consertos diferentes.
+        self.motivo_indisponivel = ""
         self._scans: dict[str, dict[str, Any]] = {}
 
     async def health(self) -> bool:
+        self.motivo_indisponivel = ""
         if not self.api_key:
+            self.motivo_indisponivel = "SHODAN_API_KEY ausente"
             return False
         try:
             import shodan as _shodan
@@ -51,6 +56,13 @@ class ShodanAdapter:
             await asyncio.to_thread(api.info)
             return True
         except Exception as e:  # noqa: BLE001
+            # A lib usa a mesma `APIError` para tudo; só o texto separa os casos.
+            if any(t in str(e) for t in ("Invalid API key", "Access denied")):
+                self.motivo_indisponivel = (
+                    "o Shodan recusou a SHODAN_API_KEY (inválida ou revogada)"
+                )
+            else:
+                self.motivo_indisponivel = f"o Shodan não respondeu ({e.__class__.__name__})"
             log.warning("shodan.health_failed", error=str(e))
             return False
 
@@ -64,6 +76,12 @@ class ShodanAdapter:
             data = await asyncio.to_thread(api.search, query, limit=int(options.get("limit", 100)))
         except Exception as e:  # noqa: BLE001
             log.error("shodan.search_failed", error=str(e))
+            # O plano gratuito valida a chave e recusa a busca: é o 403 com o health verde.
+            if "Access denied" in str(e):
+                raise ScanIntegrityError(
+                    "a SHODAN_API_KEY é válida, mas o plano dela não inclui busca (403). "
+                    "A exposição NÃO foi consultada."
+                ) from e
             raise ScanIntegrityError(
                 f"consulta ao Shodan falhou ({type(e).__name__}: {e}). Cota, chave ou "
                 "conectividade. NÃO há resultado: zero exposições aqui seria invenção."

@@ -1,7 +1,7 @@
 """Pipeline OSINT/Exposure externa (Fase 2.5).
 
 Chama: GitHubExposureAdapter, GitleaksAdapter (em cima dos repos descobertos),
-TrufflehogAdapter, DnstwistAdapter, ShodanAdapter, SubdomainTakeoverAdapter.
+TrufflehogAdapter, ShodanAdapter, SubdomainTakeoverAdapter, DnstwistAdapter.
 
 Read-only sobre dados públicos.
 """
@@ -133,6 +133,30 @@ async def _segredos_nos_repos(
             rodou(adapter.name)
 
 
+def _consultas_shodan(company_name: str, domains: list[str]) -> list[str]:
+    """As buscas que acham a empresa no Shodan.
+
+    `org` é o dono da rede (o ASN), não o domínio. O perfil Exposição passa o domínio como
+    nome da empresa, e `org:"roqueos.com"` dava zero para qualquer alvo, como se estivesse
+    limpo. Domínio se procura por `hostname`.
+    """
+    consultas = [f"hostname:{','.join(domains)}"] if domains else []
+    if company_name not in domains:
+        consultas.append(f'org:"{company_name}"')
+    return consultas
+
+
+async def _triar(result: ScanResult, findings: list[Finding]) -> None:
+    """Triagem por IA de parte dos achados. Falha vai para `errors`, não derruba o scan."""
+    if not findings:
+        return
+    try:
+        await triage_batch(findings)
+    except Exception as e:  # noqa: BLE001
+        log.exception("exposure.triage_failed", error=str(e))
+        result.errors.append(f"ai_triage: {e}")
+
+
 async def run_exposure_scan(
     *,
     company_name: str,
@@ -148,9 +172,9 @@ async def run_exposure_scan(
 
     1. GitHubExposure: roda dorks contra org/strings sensíveis → repos suspeitos.
     2. GitleaksAdapter + TrufflehogAdapter nos top-N repos descobertos.
-    3. DnstwistAdapter em cada domínio do banco.
-    4. ShodanAdapter (opt-in via SHODAN_API_KEY).
-    5. SubdomainTakeoverAdapter em cada domínio.
+    3. ShodanAdapter (opt-in via SHODAN_API_KEY).
+    4. SubdomainTakeoverAdapter em cada domínio, e a triagem por IA do que veio até aqui.
+    5. DnstwistAdapter em cada domínio do banco, e a triagem do que ele achou.
 
     COBERTURA: cada vetor que não roda entra em `scanners_skipped` com o motivo, e
     cada um que roda entra em `scanners_ran`. Antes, as onze saídas de falha daqui
@@ -212,43 +236,26 @@ async def run_exposure_scan(
         pulou=pulou,
     )
 
-    # 3. dnstwist por domínio
-    dt = DnstwistAdapter()
-    if await dt.health():
-        for d in domains:
-            try:
-                dn_target = Target(asset_type=AssetType.DOMAIN, value=d)
-                dn_findings = await _run_adapter(dt, dn_target, options={})
-                for f in dn_findings:
-                    f.scan_id = scan_id
-                result.findings.extend(dn_findings)
-                rodou("dnstwist")
-            except Exception as e:  # noqa: BLE001
-                pulou("dnstwist", f"falhou em {d}: {e}")
-    else:
-        pulou("dnstwist", "binário não disponível — typosquatting não foi verificado")
-
-    # 4. Shodan (opt-in)
+    # 3. Shodan (opt-in)
     sh = ShodanAdapter()
     # health() UMA vez: chamado duas, um blip entre as duas chamadas fazia o vetor
     # sumir sem registro nenhum (True no primeiro, False no segundo).
     if not await sh.health():
-        pulou("shodan", "indisponível (chave ausente ou API fora do ar)")
+        pulou("shodan", f"{sh.motivo_indisponivel}: a exposição não foi consultada")
     else:
         try:
-            sh_findings = await _run_adapter(
-                sh,
-                company_target,
-                options={"query": f'org:"{company_name}"', "limit": 100},
-            )
-            for f in sh_findings:
-                f.scan_id = scan_id
-            result.findings.extend(sh_findings)
+            for query in _consultas_shodan(company_name, domains):
+                sh_findings = await _run_adapter(
+                    sh, company_target, options={"query": query, "limit": 100}
+                )
+                for f in sh_findings:
+                    f.scan_id = scan_id
+                result.findings.extend(sh_findings)
             rodou("shodan")
         except Exception as e:  # noqa: BLE001
             pulou("shodan", str(e))
 
-    # 5. Subdomain takeover por domínio (paralelo)
+    # 4. Subdomain takeover por domínio (paralelo)
     st = SubdomainTakeoverAdapter()
     st_ok = await st.health()  # idem shodan: uma chamada só
     if not st_ok:
@@ -273,13 +280,30 @@ async def run_exposure_scan(
         except Exception as e:  # noqa: BLE001
             pulou("subdomain_takeover", str(e))
 
-    # AI triage
-    if not skip_ai and result.findings:
-        try:
-            await triage_batch(result.findings)
-        except Exception as e:  # noqa: BLE001
-            log.exception("exposure.triage_failed", error=str(e))
-            result.errors.append(f"ai_triage: {e}")
+    if not skip_ai:
+        await _triar(result, result.findings)
+
+    # 5. dnstwist por domínio. Por último, e com o resto já triado: é quem mais consulta
+    # DNS. Rodando no meio, ele derrubava o resolvedor e levava junto o Shodan, o subfinder
+    # e a triagem (scans de roqueos.com em 23/12/2026).
+    dt = DnstwistAdapter()
+    antes = len(result.findings)
+    if await dt.health():
+        for d in domains:
+            try:
+                dn_target = Target(asset_type=AssetType.DOMAIN, value=d)
+                dn_findings = await _run_adapter(dt, dn_target, options={})
+                for f in dn_findings:
+                    f.scan_id = scan_id
+                result.findings.extend(dn_findings)
+                rodou("dnstwist")
+            except Exception as e:  # noqa: BLE001
+                pulou("dnstwist", f"falhou em {d}: {e}")
+    else:
+        pulou("dnstwist", "binário não disponível — typosquatting não foi verificado")
+
+    if not skip_ai:
+        await _triar(result, result.findings[antes:])
 
     # Relatório
     settings.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
