@@ -78,6 +78,8 @@ The **New scan** screen checks the target on its first step and explains the blo
 | What you see | Cause | What to do |
 | --- | --- | --- |
 | **Incomplete coverage** | at least one scanner did not run; it is listed in `scanners_skipped` with the reason | the **Coverage** card in **Summary** and the **Execution** tab say which and why. Fix the cause and run again. Do not read the zero findings of that scanner as clean |
+| `semgrep` skipped, and the worker log has `semgrep.scan_failed` with a negative `rc` | the system killed the process; `-9` is almost always memory | leave `SEMGREP_MAX_CONCURRENT` at `1`; if it happens with a single scan running, give the worker more than 2 GB |
+| `semgrep` skipped with `esperou ...s pela vez e não rodou` (waited for its turn and did not run) | other scans held the semgrep for 25 minutes | run the scan again when they finish; with memory to spare, raise `SEMGREP_MAX_CONCURRENT` |
 | `zap` skipped, or ZAP stopped mid-scan | almost always memory: below 6 GB the kernel kills ZAP | give Docker 6 GB ([OPERATIONS.md](OPERATIONS.md#8-memory)) |
 | `o ZAP não rastreou NENHUMA URL sob o alvo: nada foi verificado` (ZAP crawled no URL under the target: nothing was checked) | the target is down, blocked by `robots.txt` or a WAF, or is an app made only of JavaScript | check that the target answers from inside the container; for a single-page app, the **Full** profile |
 | `zap não alcançou <url> (accessUrl falhou duas vezes: ...)` (ZAP could not reach the URL) | the target is down or not reachable from the container | test from inside: `docker exec roqueshield python -c "import urllib.request as u; print(u.urlopen('<url>').status)"` |

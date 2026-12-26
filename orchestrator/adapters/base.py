@@ -36,7 +36,7 @@ class ScannerAdapter(Protocol):
 
     Vida de uma varredura:
         h = await adapter.start_scan(target, options)
-        while (s := await adapter.poll(h)) == ScanStatus.RUNNING:
+        while (s := await adapter.poll(h)) in (ScanStatus.PENDING, ScanStatus.RUNNING):
             await asyncio.sleep(...)
         if s == ScanStatus.DONE:
             raw = await adapter.fetch_results(h)

@@ -50,6 +50,7 @@ x-shield: &shield
     REQUIRE_IMMUTABLE_AUDIT: "true"
     ALLOW_CLOUD_FALLBACK: ${ALLOW_CLOUD_FALLBACK:-false}
     REQUIRE_AUTH_REF: ${REQUIRE_AUTH_REF:-true}
+    SEMGREP_MAX_CONCURRENT: ${SEMGREP_MAX_CONCURRENT:-1}
   volumes:
     - shield_data:/data
   depends_on:

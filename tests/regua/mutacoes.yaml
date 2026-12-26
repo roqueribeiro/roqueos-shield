@@ -337,6 +337,30 @@ mutacoes:
     de: "                if f.source_tool in gabarito.camadas[item.camada].scanners:"
     para: "                if False:"
     teste: tests/unit/test_regua_placar.py -k camada_do_controle
+  - id: M-SAST-05
+    controle: dois scans não rodam o semgrep ao mesmo tempo no worker
+    arquivo: orchestrator/adapters/semgrep_adapter.py
+    de: "                await vaga.acquire()"
+    para: "                pass"
+    teste: tests/unit/test_semgrep_uma_por_vez.py -k um_por_vez_entre
+  - id: M-SAST-06
+    controle: semgrep morto por sinal (sem memória) é falha, não sucesso
+    arquivo: orchestrator/adapters/semgrep_adapter.py
+    de: "            if rc > 1 or rc < 0:"
+    para: "            if rc > 1:"
+    teste: tests/unit/test_semgrep_uma_por_vez.py -k morto_pelo_sistema
+  - id: M-SAST-07
+    controle: a vez só passa depois que os processos do semgrep morreram
+    arquivo: orchestrator/adapters/semgrep_adapter.py
+    de: "                    _encerrar_grupo(scan.pid)"
+    para: "                    pass"
+    teste: tests/unit/test_semgrep_uma_por_vez.py -k filho_ainda_na_memoria
+  - id: M-SAST-08
+    controle: esperar a vez não gasta o tempo da varredura
+    arquivo: orchestrator/jobs/pipelines.py
+    de: "            if status == ScanStatus.PENDING:"
+    para: "            if False:"
+    teste: tests/unit/test_semgrep_uma_por_vez.py -k espera
   # ======================================================== ZAP compartilhado
   - id: M-ZAP-01
     controle: o scan apaga os alertas anteriores do alvo no daemon compartilhado

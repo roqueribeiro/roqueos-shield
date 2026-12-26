@@ -25,18 +25,23 @@ Sem egress para o registry, aponte para um pack local:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
 import shutil
+import signal
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 from uuid import uuid4
+from weakref import WeakKeyDictionary
 
 import structlog
 
+from orchestrator.adapters._cleanup import cleanup_subprocess_handle, registrar_processo
 from orchestrator.adapters.base import ScanIntegrityError
+from orchestrator.config import settings
 from orchestrator.domain.schemas import (
     AssetType,
     Confidence,
@@ -110,8 +115,6 @@ DIR_REGRAS_PROPRIAS = Path(__file__).with_name("regras_semgrep")
 def _dir_regras_local() -> Path:
     """Caminho do ruleset embarcado. Lido a cada chamada: o valor vem do Settings
     (e do ambiente), e fixá-lo no import esconderia mudança de configuração."""
-    from orchestrator.config import settings
-
     return Path(os.environ.get("SEMGREP_RULES_DIR") or settings.SEMGREP_RULES_DIR)
 
 
@@ -221,6 +224,43 @@ def _resolver_configs(bruto: Any, raiz_alvo: Path | None = None) -> list[str]:
     return configs
 
 
+# A vez de rodar o semgrep, por event loop. Mora fora da instância porque cada scan do
+# worker constrói o seu adapter: um limite na instância não veria os outros scans.
+_VAGAS: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = WeakKeyDictionary()
+
+
+def _vaga() -> asyncio.Semaphore:
+    """Quantos semgreps este processo roda juntos (`SEMGREP_MAX_CONCURRENT`).
+
+    O semgrep é o scanner que mais usa memória: abre um processo por núcleo. O worker roda
+    até 4 scans, e em 2 GB dois semgreps juntos já faziam o kernel matar um deles. Medido
+    em 352 scans: sozinho, zero falha em 232; acompanhado, 19 em 120.
+    """
+    loop = asyncio.get_running_loop()
+    vaga = _VAGAS.get(loop)
+    if vaga is None:
+        vaga = _VAGAS[loop] = asyncio.Semaphore(settings.SEMGREP_MAX_CONCURRENT)
+    return vaga
+
+
+def _encerrar_grupo(lider: int) -> None:
+    """SIGKILL em quem sobrou do grupo do semgrep, antes de passar a vez.
+
+    O semgrep abre outros processos, e eles sobrevivem ao pai: quando o kernel mata o pai
+    por memória, o filho continua com a dele. Grupo vazio é o caso normal.
+    """
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(lider, signal.SIGKILL)
+
+
+def _para_escrever(caminho: Path) -> IO[bytes]:
+    return caminho.open("wb")
+
+
+def _comeco(caminho: Path) -> str:
+    return caminho.read_text(encoding="utf-8", errors="replace")[:500]
+
+
 class SemgrepAdapter:
     """Roda semgrep sobre um repo (clone efêmero) ou diretório local; JSON → Finding."""
 
@@ -231,6 +271,7 @@ class SemgrepAdapter:
         self.git_bin = git_bin or shutil.which("git") or "git"
         self._tasks: dict[str, asyncio.Task[tuple[int, Path]]] = {}
         self._workdirs: dict[str, Path] = {}
+        self._na_fila: set[str] = set()  # esperando a vez, para o `poll`
 
     async def health(self) -> bool:
         try:
@@ -249,6 +290,7 @@ class SemgrepAdapter:
         if target.asset_type != AssetType.REPO:
             raise ValueError(f"semgrep só suporta REPO, recebi {target.asset_type}")
 
+        native_id = str(uuid4())
         workdir = Path(tempfile.mkdtemp(prefix="cai-semgrep-"))
         report_path = workdir / "report.json"
         depth = str(options.get("clone_depth", 1))
@@ -274,6 +316,7 @@ class SemgrepAdapter:
                     stdout=asyncio.subprocess.DEVNULL,
                     stderr=asyncio.subprocess.PIPE,
                 )
+                registrar_processo(native_id, clone)
                 _, stderr = await clone.communicate()
                 if clone.returncode != 0:
                     log.error("semgrep.clone_failed", err=stderr.decode(errors="replace")[:500])
@@ -286,32 +329,53 @@ class SemgrepAdapter:
             args = [self.semgrep_bin, "scan"]
             for c in escolhidas:
                 args.extend(["--config", c])
-            scan = await asyncio.create_subprocess_exec(
-                *args,
-                "--json",
-                "--output",
-                str(report_path),
-                "--quiet",
-                "--metrics",
-                "off",
-                "--disable-version-check",
-                # `--time` põe em `time.rules` quantas regras REALMENTE rodaram. É o
-                # único sinal que separa "código limpo" de "nenhuma regra carregou"
-                # — ver `_rules_ran` abaixo.
-                "--time",
-                str(clone_dir),
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            _, stderr = await scan.communicate()
-            # semgrep sai 0 mesmo com findings (eles vão pro JSON). >1 é erro real.
+            vaga = _vaga()
+            if vaga.locked():
+                log.info("semgrep.waiting_turn")
+            self._na_fila.add(native_id)
+            try:
+                await vaga.acquire()
+            finally:
+                self._na_fila.discard(native_id)
+            erros = workdir / "stderr.txt"
+            try:
+                # Arquivo, e não pipe: um filho do semgrep que herde o pipe o manteria aberto
+                # depois da morte do pai, e a espera (com a vez) não acabaria.
+                with _para_escrever(erros) as saida_de_erro:
+                    scan = await asyncio.create_subprocess_exec(
+                        *args,
+                        "--json",
+                        "--output",
+                        str(report_path),
+                        "--quiet",
+                        "--metrics",
+                        "off",
+                        "--disable-version-check",
+                        # `--time` põe em `time.rules` quantas regras REALMENTE rodaram. É o
+                        # único sinal que separa "código limpo" de "nenhuma regra carregou"
+                        # (ver `_rules_ran` abaixo).
+                        "--time",
+                        str(clone_dir),
+                        stdout=asyncio.subprocess.DEVNULL,
+                        stderr=saida_de_erro,
+                        # Grupo próprio, para `_encerrar_grupo` alcançar quem o semgrep abriu.
+                        start_new_session=True,
+                    )
+                registrar_processo(native_id, scan)
+                try:
+                    await scan.wait()
+                finally:
+                    _encerrar_grupo(scan.pid)
+            finally:
+                vaga.release()
+            # semgrep sai 0 mesmo com findings (eles vão pro JSON). >1 é erro real, e
+            # negativo é processo morto por um sinal: -9 costuma ser o kernel sem memória.
             rc = scan.returncode or 0
-            if rc > 1:
-                log.error("semgrep.scan_failed", rc=rc, err=stderr.decode(errors="replace")[:500])
+            if rc > 1 or rc < 0:
+                log.error("semgrep.scan_failed", rc=rc, err=_comeco(erros))
                 return rc, report_path
             return 0, report_path
 
-        native_id = str(uuid4())
         self._workdirs[native_id] = workdir
         self._tasks[native_id] = asyncio.create_task(_run())
         return ScanHandle(
@@ -325,7 +389,8 @@ class SemgrepAdapter:
         if task is None:
             return ScanStatus.FAILED
         if not task.done():
-            return ScanStatus.RUNNING
+            # Quem espera a vez ainda não gasta o tempo da varredura (ver `_run_adapter`).
+            return ScanStatus.PENDING if handle.native_id in self._na_fila else ScanStatus.RUNNING
         rc, _ = task.result()
         return ScanStatus.DONE if rc == 0 else ScanStatus.FAILED
 
@@ -418,8 +483,6 @@ class SemgrepAdapter:
         return findings
 
     async def cleanup(self, handle: ScanHandle) -> None:
-        from orchestrator.adapters._cleanup import cleanup_subprocess_handle
-
         await cleanup_subprocess_handle(
             native_id=handle.native_id,
             tasks=self._tasks,

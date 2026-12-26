@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.31] - 2026-12-26
+
+### Fixed
+
+- **Dois scans ao mesmo tempo não perdem mais o semgrep.** O worker roda até 4 scans, e cada semgrep abre um processo por núcleo: em 2 GB, dois juntos faziam o sistema matar um deles, e o scan saía com cobertura incompleta. Agora roda um por vez no worker (`SEMGREP_MAX_CONCURRENT`, padrão 1) e os outros esperam. Medido em 352 scans: sozinho, nenhuma falha em 232; acompanhado, 19 em 120.
+- **Semgrep morto pelo sistema aparece como falha, com o código no log.** O sinal vinha como código negativo e passava por sucesso; o scan parava depois, dizendo só que o relatório não foi escrito.
+- **O semgrep não deixa processos para trás.** Cancelado, ou morto pelo sistema, os processos que ele abriu seguiam rodando e ocupando memória. Agora eles terminam antes de o próximo scan começar.
+- **Esperar a vez não conta como scanner pendurado.** A espera tem teto próprio, de 25 minutos, e o motivo aparece na cobertura do scan.
+
 ## [0.7.30] - 2026-12-23
 
 ### Fixed

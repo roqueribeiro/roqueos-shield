@@ -72,6 +72,7 @@ O que o `_run_adapter` faz com cada resposta:
 | `start_scan()` devolve sem `native_id` | o mesmo |
 | `poll()` devolve `FAILED` ou `CANCELED` | o mesmo |
 | `poll()` fica `RUNNING` além de 1800 s | o mesmo, como timeout |
+| `poll()` fica `PENDING` (esperando a vez) além de 1500 s | o mesmo, dizendo que esperou e não rodou. Esse tempo não conta nos 1800 s |
 | qualquer outra exceção | `scanners_skipped` com `falhou: <erro>` |
 | `fetch_results()` preenche `RawResults.coverage_gaps` | cada lacuna vira um achado INFO, "Cobertura incompleta em <nome>" |
 | `normalize()` devolve `[]` | rodou e não achou: cobertura completa |

@@ -46,7 +46,14 @@ async def cleanup_subprocess_handle[T](
     # repo grande que estoure os 1800s deixava um `git clone` orfao consumindo rede e
     # disco, sem dono — a tela dizendo "estourou o timeout" e a maquina ainda
     # clonando. O `finally` do `_run_adapter` dispara isto em TODO caminho de falha.
-    await _matar_filhos(native_id=native_id, adapter_name=adapter_name)
+    try:
+        await _matar_filhos(native_id=native_id, adapter_name=adapter_name)
+    except asyncio.CancelledError:
+        # Um segundo cancelamento no meio da faxina (abort seguido de shutdown): esta e a
+        # ultima chance de cancelar a task, que pode estar segurando a vez do semgrep.
+        if (orfa := tasks.pop(native_id, None)) is not None:
+            orfa.cancel()
+        raise
 
     # 2. Cancela task se ainda esta rodando; aguarda morrer.
     task = tasks.pop(native_id, None)
