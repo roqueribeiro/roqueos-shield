@@ -338,6 +338,11 @@ class ScanResult:
         return not self.scanners_skipped
 
 
+# Quanto um scanner espera a vez antes de desistir. Somado ao teto de 1800 s da varredura,
+# ainda sobra folga no job_timeout de 3600 s do arq para a triagem e o relatório.
+ESPERA_PELA_VEZ_S = 1500.0
+
+
 async def _run_adapter(
     adapter: ScannerAdapter,
     target: Target,
@@ -380,8 +385,21 @@ async def _run_adapter(
 
     try:
         elapsed = 0.0
+        espera = 0.0
         while elapsed < timeout:
             status = await adapter.poll(handle)
+            # Esperar a vez não é estar pendurado: tem teto e mensagem próprios. Cobrado
+            # do `timeout`, um scan sadio perdia o scanner por culpa do vizinho.
+            if status == ScanStatus.PENDING:
+                if espera >= ESPERA_PELA_VEZ_S:
+                    raise AdapterUnavailableError(
+                        f"{adapter.name} esperou {espera:.0f}s pela vez e não rodou: outros "
+                        "scans estão usando este scanner. NÃO verificou este vetor; repita "
+                        "o scan quando eles terminarem."
+                    )
+                await asyncio.sleep(poll_every)
+                espera += poll_every
+                continue
             if status == ScanStatus.DONE:
                 break
             if status in (ScanStatus.FAILED, ScanStatus.CANCELED):

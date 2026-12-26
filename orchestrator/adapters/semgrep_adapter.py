@@ -25,13 +25,15 @@ Sem egress para o registry, aponte para um pack local:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
 import shutil
+import signal
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 from uuid import uuid4
 from weakref import WeakKeyDictionary
 
@@ -241,6 +243,24 @@ def _vaga() -> asyncio.Semaphore:
     return vaga
 
 
+def _encerrar_grupo(lider: int) -> None:
+    """SIGKILL em quem sobrou do grupo do semgrep, antes de passar a vez.
+
+    O semgrep abre outros processos, e eles sobrevivem ao pai: quando o kernel mata o pai
+    por memória, o filho continua com a dele. Grupo vazio é o caso normal.
+    """
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(lider, signal.SIGKILL)
+
+
+def _para_escrever(caminho: Path) -> IO[bytes]:
+    return caminho.open("wb")
+
+
+def _comeco(caminho: Path) -> str:
+    return caminho.read_text(encoding="utf-8", errors="replace")[:500]
+
+
 class SemgrepAdapter:
     """Roda semgrep sobre um repo (clone efêmero) ou diretório local; JSON → Finding."""
 
@@ -251,6 +271,7 @@ class SemgrepAdapter:
         self.git_bin = git_bin or shutil.which("git") or "git"
         self._tasks: dict[str, asyncio.Task[tuple[int, Path]]] = {}
         self._workdirs: dict[str, Path] = {}
+        self._na_fila: set[str] = set()  # esperando a vez, para o `poll`
 
     async def health(self) -> bool:
         try:
@@ -311,34 +332,47 @@ class SemgrepAdapter:
             vaga = _vaga()
             if vaga.locked():
                 log.info("semgrep.waiting_turn")
-            async with vaga:
-                scan = await asyncio.create_subprocess_exec(
-                    *args,
-                    "--json",
-                    "--output",
-                    str(report_path),
-                    "--quiet",
-                    "--metrics",
-                    "off",
-                    "--disable-version-check",
-                    # `--time` põe em `time.rules` quantas regras REALMENTE rodaram. É o
-                    # único sinal que separa "código limpo" de "nenhuma regra carregou"
-                    # (ver `_rules_ran` abaixo).
-                    "--time",
-                    str(clone_dir),
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.PIPE,
-                    # Grupo próprio: cancelar o scan encerra também os processos que o
-                    # semgrep abre, que ficariam disputando memória com o próximo da fila.
-                    start_new_session=True,
-                )
-                registrar_processo(native_id, scan, lidera_grupo=True)
-                _, stderr = await scan.communicate()
+            self._na_fila.add(native_id)
+            try:
+                await vaga.acquire()
+            finally:
+                self._na_fila.discard(native_id)
+            erros = workdir / "stderr.txt"
+            try:
+                # Arquivo, e não pipe: um filho do semgrep que herde o pipe o manteria aberto
+                # depois da morte do pai, e a espera (com a vez) não acabaria.
+                with _para_escrever(erros) as saida_de_erro:
+                    scan = await asyncio.create_subprocess_exec(
+                        *args,
+                        "--json",
+                        "--output",
+                        str(report_path),
+                        "--quiet",
+                        "--metrics",
+                        "off",
+                        "--disable-version-check",
+                        # `--time` põe em `time.rules` quantas regras REALMENTE rodaram. É o
+                        # único sinal que separa "código limpo" de "nenhuma regra carregou"
+                        # (ver `_rules_ran` abaixo).
+                        "--time",
+                        str(clone_dir),
+                        stdout=asyncio.subprocess.DEVNULL,
+                        stderr=saida_de_erro,
+                        # Grupo próprio, para `_encerrar_grupo` alcançar quem o semgrep abriu.
+                        start_new_session=True,
+                    )
+                registrar_processo(native_id, scan)
+                try:
+                    await scan.wait()
+                finally:
+                    _encerrar_grupo(scan.pid)
+            finally:
+                vaga.release()
             # semgrep sai 0 mesmo com findings (eles vão pro JSON). >1 é erro real, e
             # negativo é processo morto por um sinal: -9 costuma ser o kernel sem memória.
             rc = scan.returncode or 0
             if rc > 1 or rc < 0:
-                log.error("semgrep.scan_failed", rc=rc, err=stderr.decode(errors="replace")[:500])
+                log.error("semgrep.scan_failed", rc=rc, err=_comeco(erros))
                 return rc, report_path
             return 0, report_path
 
@@ -355,7 +389,8 @@ class SemgrepAdapter:
         if task is None:
             return ScanStatus.FAILED
         if not task.done():
-            return ScanStatus.RUNNING
+            # Quem espera a vez ainda não gasta o tempo da varredura (ver `_run_adapter`).
+            return ScanStatus.PENDING if handle.native_id in self._na_fila else ScanStatus.RUNNING
         rc, _ = task.result()
         return ScanStatus.DONE if rc == 0 else ScanStatus.FAILED
 

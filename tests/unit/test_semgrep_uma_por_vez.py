@@ -17,7 +17,8 @@ import pytest
 
 from orchestrator.adapters import semgrep_adapter
 from orchestrator.adapters.semgrep_adapter import SemgrepAdapter
-from orchestrator.domain.schemas import AssetType, ScanHandle, ScanStatus, Target
+from orchestrator.domain.schemas import AssetType, RawResults, ScanHandle, ScanStatus, Target
+from orchestrator.jobs import pipelines
 
 _FALSO = """#!/bin/sh
 saida=""
@@ -61,13 +62,19 @@ def _codigo(tmp_path: Path) -> Target:
     return Target(asset_type=AssetType.REPO, value=str(pasta))
 
 
-async def _ate_acabar(adapter: SemgrepAdapter, handle: ScanHandle) -> ScanStatus:
+async def _ate_estado(
+    adapter: SemgrepAdapter, handle: ScanHandle, *alvos: ScanStatus
+) -> ScanStatus:
     async with asyncio.timeout(20):
         while True:
             estado = await adapter.poll(handle)
-            if estado != ScanStatus.RUNNING:
+            if estado in alvos:
                 return estado
             await asyncio.sleep(0.02)
+
+
+async def _ate_acabar(adapter: SemgrepAdapter, handle: ScanHandle) -> ScanStatus:
+    return await _ate_estado(adapter, handle, ScanStatus.DONE, ScanStatus.FAILED)
 
 
 def _linhas(diario: Path) -> list[str]:
@@ -98,23 +105,42 @@ def _mais_juntos(diario: Path) -> int:
     return maximo
 
 
-@pytest.mark.parametrize(("teto", "corpo"), [(1, "sleep 0.2"), (3, _ATE_ENTRAREM_3)])
-async def test_o_teto_vale_entre_scans_diferentes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, teto: int, corpo: str
+async def test_um_por_vez_entre_scans_diferentes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(semgrep_adapter.settings, "SEMGREP_MAX_CONCURRENT", teto)
-    binario, diario = _semgrep_falso(tmp_path, corpo)
+    monkeypatch.setattr(semgrep_adapter.settings, "SEMGREP_MAX_CONCURRENT", 1)
+    binario, diario = _semgrep_falso(tmp_path, _ATE_LIBERAR)
     alvo = _codigo(tmp_path)
     # Cada scan do worker constrói o seu adapter: a vez não pode morar na instância.
     adapters = [SemgrepAdapter(semgrep_bin=str(binario)) for _ in range(3)]
     handles = [await a.start_scan(alvo, {"config": "x"}) for a in adapters]
-    estados = [await _ate_acabar(a, h) for a, h in zip(adapters, handles, strict=True)]
+    await _ate_entrar(diario, 1)
+    # Com um rodando, os outros dois ficam na fila, e o `poll` diz isso.
+    for a, h in zip(adapters[1:], handles[1:], strict=True):
+        assert await a.poll(h) == ScanStatus.PENDING
+    assert await adapters[0].poll(handles[0]) == ScanStatus.RUNNING
 
+    _liberar(diario)
+    estados = [await _ate_acabar(a, h) for a, h in zip(adapters, handles, strict=True)]
     assert estados == [ScanStatus.DONE] * 3
-    assert _mais_juntos(diario) == teto
+    assert _mais_juntos(diario) == 1
     for a, h in zip(adapters, handles, strict=True):
         assert (await a.fetch_results(h)).payload["time"]["rules"] == ["r1"]
         await a.cleanup(h)
+
+
+async def test_o_teto_configurado_deixa_rodar_juntos(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(semgrep_adapter.settings, "SEMGREP_MAX_CONCURRENT", 3)
+    binario, diario = _semgrep_falso(tmp_path, _ATE_ENTRAREM_3)
+    alvo = _codigo(tmp_path)
+    adapters = [SemgrepAdapter(semgrep_bin=str(binario)) for _ in range(3)]
+    handles = [await a.start_scan(alvo, {"config": "x"}) for a in adapters]
+    for a, h in zip(adapters, handles, strict=True):
+        assert await _ate_acabar(a, h) == ScanStatus.DONE
+        await a.cleanup(h)
+    assert _mais_juntos(diario) == 3
 
 
 async def test_semgrep_morto_pelo_sistema_e_falha_e_nao_sucesso(tmp_path: Path) -> None:
@@ -143,8 +169,7 @@ async def test_cancelar_quem_esta_rodando_mata_o_processo_e_passa_a_vez(
     rapido, _ = _semgrep_falso(outra, "true")
     segundo = SemgrepAdapter(semgrep_bin=str(rapido))
     h2 = await segundo.start_scan(alvo, {"config": "x"})
-    await asyncio.sleep(0.2)
-    assert await segundo.poll(h2) == ScanStatus.RUNNING
+    await _ate_estado(segundo, h2, ScanStatus.PENDING)
 
     await primeiro.cleanup(h1)
     with pytest.raises(ProcessLookupError):
@@ -165,30 +190,140 @@ def _vivo(pid: int) -> bool:
     return True
 
 
-async def test_cancelar_mata_tambem_os_processos_que_o_semgrep_abriu(tmp_path: Path) -> None:
-    # O semgrep-core ignora o fim do pai; o falso ignora o SIGTERM, que é o pior caso.
-    filho = """(trap '' TERM; echo "filho" >> "{diario}"; n=0
+# O semgrep-core sobrevive ao pai; este ignora o SIGTERM e herda o stderr, o pior caso.
+_COM_FILHO = """(trap '' TERM; echo "filho" >> "{diario}"; n=0
 while [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done) &
 echo "pid $!" >> "{diario}"
-wait"""
-    binario, diario = _semgrep_falso(tmp_path, filho)
-    adapter = SemgrepAdapter(semgrep_bin=str(binario))
-    handle = await adapter.start_scan(_codigo(tmp_path), {"config": "x"})
+while ! grep -q filho "{diario}"; do sleep 0.02; done
+"""
+
+
+async def _pid_do_filho(diario: Path) -> int:
     async with asyncio.timeout(20):
         while True:
             linhas = _linhas(diario)
             if "filho" in linhas and any(x.startswith("pid") for x in linhas):
-                break
+                return next(int(x.split()[1]) for x in linhas if x.startswith("pid"))
             await asyncio.sleep(0.02)
-    pid = next(int(x.split()[1]) for x in linhas if x.startswith("pid"))
-    assert _vivo(pid)
 
-    await adapter.cleanup(handle)
+
+async def _ate_morrer(pid: int) -> None:
     async with asyncio.timeout(5):
         while True:
             if not _vivo(pid):
-                break
+                return
             await asyncio.sleep(0.02)
+
+
+async def test_cancelar_mata_tambem_os_processos_que_o_semgrep_abriu(tmp_path: Path) -> None:
+    binario, diario = _semgrep_falso(tmp_path, _COM_FILHO + "wait")
+    adapter = SemgrepAdapter(semgrep_bin=str(binario))
+    handle = await adapter.start_scan(_codigo(tmp_path), {"config": "x"})
+    pid = await _pid_do_filho(diario)
+    assert _vivo(pid)
+
+    await adapter.cleanup(handle)
+    await _ate_morrer(pid)
+
+
+async def test_semgrep_morto_nao_passa_a_vez_com_o_filho_ainda_na_memoria(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(semgrep_adapter.settings, "SEMGREP_MAX_CONCURRENT", 1)
+    # O kernel mata só o pai. Sem encerrar o grupo, o próximo da fila subia com o filho
+    # ainda ocupando a memória que faltou.
+    binario, diario = _semgrep_falso(tmp_path, _COM_FILHO + "kill -9 $$")
+    alvo = _codigo(tmp_path)
+    primeiro = SemgrepAdapter(semgrep_bin=str(binario))
+    h1 = await primeiro.start_scan(alvo, {"config": "x"})
+    assert await _ate_acabar(primeiro, h1) == ScanStatus.FAILED
+    await _ate_morrer(await _pid_do_filho(diario))
+
+    outra = tmp_path / "outra"
+    outra.mkdir()
+    rapido, _ = _semgrep_falso(outra, "true")
+    segundo = SemgrepAdapter(semgrep_bin=str(rapido))
+    h2 = await segundo.start_scan(alvo, {"config": "x"})
+    assert await _ate_acabar(segundo, h2) == ScanStatus.DONE
+    await primeiro.cleanup(h1)
+    await segundo.cleanup(h2)
+
+
+async def test_segundo_cancelamento_no_meio_da_faxina_devolve_a_vez(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(semgrep_adapter.settings, "SEMGREP_MAX_CONCURRENT", 1)
+    # Ignora o SIGTERM: a faxina fica nos 3 s de tolerância, onde chega o segundo cancelamento.
+    teimoso, diario = _semgrep_falso(tmp_path, "trap '' TERM\n" + _ATE_LIBERAR)
+    alvo = _codigo(tmp_path)
+    primeiro = SemgrepAdapter(semgrep_bin=str(teimoso))
+    h1 = await primeiro.start_scan(alvo, {"config": "x"})
+    await _ate_entrar(diario, 1)
+    pid = int(_linhas(diario)[0].split()[1])
+    faxina = asyncio.create_task(primeiro.cleanup(h1))
+    for _ in range(5):  # deixa a faxina mandar o sinal e começar a esperar
+        await asyncio.sleep(0)
+    faxina.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await faxina
+    await _ate_morrer(pid)
+    assert not semgrep_adapter._vaga().locked()
+
+
+class _AdapterNaFila:
+    """Responde PENDING um tanto de vezes, depois roda e termina."""
+
+    name = "falso"
+
+    def __init__(self, na_fila: int, rodando: int) -> None:
+        self.estados = [ScanStatus.PENDING] * na_fila + [ScanStatus.RUNNING] * rodando
+
+    async def health(self) -> bool:
+        return True
+
+    async def start_scan(self, target: Target, options: dict) -> ScanHandle:
+        return ScanHandle(adapter=self.name, native_id="1")
+
+    async def poll(self, handle: ScanHandle) -> ScanStatus:
+        return self.estados.pop(0) if self.estados else ScanStatus.DONE
+
+    async def fetch_results(self, handle: ScanHandle) -> RawResults:
+        return RawResults(adapter=self.name, payload={})
+
+    async def normalize(self, raw: RawResults) -> list:
+        return []
+
+
+async def test_esperar_a_vez_nao_gasta_o_tempo_da_varredura(tmp_path: Path) -> None:
+    alvo = _codigo(tmp_path)
+    # 50 voltas na fila e 5 rodando, com tempo para 10: só o que rodou conta.
+    achados = await pipelines._run_adapter(
+        _AdapterNaFila(50, 5), alvo, {}, poll_every=0.001, timeout=0.010
+    )
+    assert achados == []
+    with pytest.raises(pipelines.AdapterUnavailableError, match="estourou o timeout"):
+        await pipelines._run_adapter(
+            _AdapterNaFila(0, 50), alvo, {}, poll_every=0.001, timeout=0.010
+        )
+
+
+async def test_a_espera_pela_vez_tem_teto_e_diz_o_motivo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipelines, "ESPERA_PELA_VEZ_S", 0.010)
+    with pytest.raises(pipelines.AdapterUnavailableError, match="pela vez e não rodou"):
+        await pipelines._run_adapter(
+            _AdapterNaFila(10_000, 0), _codigo(tmp_path), {}, poll_every=0.001, timeout=1.0
+        )
+
+
+def test_a_espera_mais_a_varredura_cabem_no_job() -> None:
+    from orchestrator.jobs.queue import WorkerSettings
+
+    varredura = pipelines._run_adapter.__kwdefaults__ or {}
+    teto = varredura.get("timeout") or pipelines._run_adapter.__defaults__[1]
+    assert teto == 1800.0
+    assert pipelines.ESPERA_PELA_VEZ_S + teto < WorkerSettings.job_timeout
 
 
 async def test_cancelar_quem_espera_nao_gasta_a_vez(
@@ -202,6 +337,7 @@ async def test_cancelar_quem_espera_nao_gasta_a_vez(
     await _ate_entrar(diario, 1)
     h2 = await adapters[1].start_scan(alvo, {"config": "x"})
     h3 = await adapters[2].start_scan(alvo, {"config": "x"})
+    await _ate_estado(adapters[1], h2, ScanStatus.PENDING)
     await adapters[1].cleanup(h2)
     _liberar(diario)
 

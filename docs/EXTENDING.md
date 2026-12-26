@@ -72,6 +72,7 @@ What `_run_adapter` does with each answer:
 | `start_scan()` returns no `native_id` | same |
 | `poll()` returns `FAILED` or `CANCELED` | same |
 | `poll()` stays `RUNNING` past 1800 s | same, as a timeout |
+| `poll()` stays `PENDING` (waiting for its turn) past 1500 s | same, saying it waited and did not run. This time does not count towards the 1800 s |
 | any other exception | `scanners_skipped` with `falhou: <error>` (failed) |
 | `fetch_results()` sets `RawResults.coverage_gaps` | each gap becomes one INFO finding, "Cobertura incompleta em <name>" (incomplete coverage) |
 | `normalize()` returns `[]` | ran and found nothing: complete coverage |
