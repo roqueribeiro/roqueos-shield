@@ -14,7 +14,9 @@ temporario pra outputs. Sem cleanup explicito, ambos vazam:
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
+import signal
 from pathlib import Path
 from typing import Any
 
@@ -109,15 +111,23 @@ async def _matar_filhos(*, native_id: str, adapter_name: str) -> None:
     O asyncio guarda os filhos no watcher do event loop; aqui pegamos os
     `asyncio.subprocess.Process` que ainda nao sairam e mandamos SIGTERM, com SIGKILL
     depois de um instante. Sem isto, o cancelamento da Task deixa o binario rodando.
+
+    Quem foi registrado com `lidera_grupo=True` recebe o sinal no grupo inteiro: o semgrep
+    abre outros processos, que sobreviviam ao pai.
     """
     import contextlib
 
     vivos = [p for p in _PROCESSOS.pop(native_id, []) if p.returncode is None]
+    lideres = _LIDERES.pop(native_id, set())
     if not vivos:
         return
+    grupos = [p.pid for p in vivos if p.pid in lideres]
     for proc in vivos:
         with contextlib.suppress(ProcessLookupError, OSError):
-            proc.terminate()
+            if proc.pid in grupos:
+                os.killpg(proc.pid, signal.SIGTERM)
+            else:
+                proc.terminate()
     _, pendentes = await asyncio.wait([asyncio.create_task(p.wait()) for p in vivos], timeout=3.0)
     for t in pendentes:
         t.cancel()
@@ -125,6 +135,10 @@ async def _matar_filhos(*, native_id: str, adapter_name: str) -> None:
         if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError, OSError):
                 proc.kill()
+    # O lider pode sair no SIGTERM e deixar um filho que o ignorou.
+    for grupo in grupos:
+        with contextlib.suppress(ProcessLookupError, OSError):
+            os.killpg(grupo, signal.SIGKILL)
     log.info(
         "adapter.cleanup.processos_encerrados",
         adapter=adapter_name,
@@ -136,8 +150,15 @@ async def _matar_filhos(*, native_id: str, adapter_name: str) -> None:
 # Registro de subprocessos por handle. O adapter chama `registrar_processo` logo
 # depois de criar o processo; o cleanup usa isto para matar o que sobrou.
 _PROCESSOS: dict[str, list[Any]] = {}
+_LIDERES: dict[str, set[int]] = {}
 
 
-def registrar_processo(native_id: str, proc: Any) -> None:
-    """Associa um subprocesso ao handle, para o cleanup poder termina-lo."""
+def registrar_processo(native_id: str, proc: Any, *, lidera_grupo: bool = False) -> None:
+    """Associa um subprocesso ao handle, para o cleanup poder termina-lo.
+
+    `lidera_grupo=True` SO para quem foi criado com `start_new_session=True`: sem grupo
+    proprio nao existe grupo com esse numero, e o SIGTERM nao chegaria a ninguem.
+    """
     _PROCESSOS.setdefault(native_id, []).append(proc)
+    if lidera_grupo:
+        _LIDERES.setdefault(native_id, set()).add(proc.pid)

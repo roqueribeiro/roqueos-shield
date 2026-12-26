@@ -78,6 +78,7 @@ A tela de **Novo scan** confere o alvo no primeiro passo e explica o bloqueio al
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
 | **Cobertura incompleta** | pelo menos um scanner não rodou; ele está em `scanners_skipped` com o motivo | o cartão **Cobertura** do **Resumo** e a aba **Execução** dizem qual e por quê. Conserte a causa e rode de novo. Não leia o zero achado desse scanner como limpo |
+| `semgrep` pulado, e o log do worker tem `semgrep.scan_failed` com `rc` negativo | o sistema matou o processo; `-9` é quase sempre memória | deixe `SEMGREP_MAX_CONCURRENT` em `1`; se acontecer com um scan só rodando, dê mais de 2 GB ao worker |
 | `zap` pulado, ou o ZAP parou no meio | quase sempre memória: abaixo de 6 GB o kernel mata o ZAP | dê 6 GB ao Docker ([OPERACAO.md](OPERACAO.md#8-memória)) |
 | `o ZAP não rastreou NENHUMA URL sob o alvo: nada foi verificado` | o alvo está fora do ar, bloqueado por `robots.txt` ou WAF, ou é uma aplicação só de JavaScript | confira se o alvo responde de dentro do container; para aplicação de página única, o perfil **Completo** |
 | `zap não alcançou <url> (accessUrl falhou duas vezes: ...)` | o alvo está fora do ar ou não é alcançável do container | teste de dentro: `docker exec roqueshield python -c "import urllib.request as u; print(u.urlopen('<url>').status)"` |

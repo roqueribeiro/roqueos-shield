@@ -99,6 +99,10 @@ class Settings(BaseSettings):
     # registry o semgrep sai com código 0 e ZERO regras. Aponte para outro caminho se você mantém um
     # ruleset próprio; vazio ou inexistente cai nos packs do registry.
     SEMGREP_RULES_DIR: str = "/opt/semgrep-rules"
+    # Quantos semgreps rodam ao mesmo tempo neste processo, somando TODOS os scans. Ele abre
+    # um processo por núcleo e é quem mais usa memória: dois juntos num worker de 2 GB
+    # faziam o kernel matar um, e a cobertura saía incompleta. Quem espera, espera a vez.
+    SEMGREP_MAX_CONCURRENT: int = Field(default=1, ge=1, le=8)
     # Quantos scanners de UM scan rodam ao mesmo tempo. Em série, um scan de REPO
     # somava os cinco (semgrep, gitleaks, trufflehog, trivy, checkov), cada um com teto
     # de 1800 s, contra o job_timeout de 3600 s do arq. 1 volta ao comportamento em
