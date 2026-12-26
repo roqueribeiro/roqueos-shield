@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.31] - 2026-12-26
+
 ### Fixed
 
 - **Dois scans ao mesmo tempo não perdem mais o semgrep.** O worker roda até 4 scans, e cada semgrep abre um processo por núcleo: em 2 GB, dois juntos faziam o sistema matar um deles, e o scan saía com cobertura incompleta. Agora roda um por vez no worker (`SEMGREP_MAX_CONCURRENT`, padrão 1) e os outros esperam. Medido em 352 scans: sozinho, nenhuma falha em 232; acompanhado, 19 em 120.
