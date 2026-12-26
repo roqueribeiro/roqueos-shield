@@ -115,10 +115,14 @@ async def test_um_por_vez_entre_scans_diferentes(
     adapters = [SemgrepAdapter(semgrep_bin=str(binario)) for _ in range(3)]
     handles = [await a.start_scan(alvo, {"config": "x"}) for a in adapters]
     await _ate_entrar(diario, 1)
-    # Com um rodando, os outros dois ficam na fila, e o `poll` diz isso.
-    for a, h in zip(adapters[1:], handles[1:], strict=True):
-        assert await a.poll(h) == ScanStatus.PENDING
-    assert await adapters[0].poll(handles[0]) == ScanStatus.RUNNING
+    # Com um rodando, os outros dois ficam na fila, e o `poll` diz isso. Quem entra primeiro
+    # depende de qual cópia do código acaba antes: o que vale é quantos rodam.
+    um_so = [ScanStatus.PENDING, ScanStatus.PENDING, ScanStatus.RUNNING]
+    async with asyncio.timeout(20):
+        while True:
+            if sorted([await a.poll(h) for a, h in zip(adapters, handles, strict=True)]) == um_so:
+                break
+            await asyncio.sleep(0.02)
 
     _liberar(diario)
     estados = [await _ate_acabar(a, h) for a, h in zip(adapters, handles, strict=True)]
